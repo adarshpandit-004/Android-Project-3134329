@@ -23,45 +23,58 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     // Android uses this manager to access the phone's built-in sensors.
     private lateinit var sensorManager: SensorManager
 
-    // This stores the phone's accelerometer, if the device has one.
+    // Store the phone's accelerometer, if the device has one.
     private var accelerometer: Sensor? = null
 
     // A shake must pass this acceleration threshold to be recognised.
     private val shakeThreshold = 12f
 
-    // This records when the previous shake was detected.
+    // Record when the previous shake was detected.
     private var lastShakeTime = 0L
 
-    // Prevents repeated shake actions within one second.
+    // Prevent repeated shake actions within one second.
     private val shakeCooldown = 1000L
 
     // Compose observes these values and refreshes the screen when they change.
     private var shakeEnabled by mutableStateOf(true)
     private var shakeCount by mutableStateOf(0)
 
-    // Controls whether automatic light and dark theme switching is enabled.
+    // Control whether automatic light and dark theme switching is enabled.
     private var automaticThemeEnabled by mutableStateOf(true)
 
     // This value controls whether SpendMap displays its dark or light theme.
     private var useDarkTheme by mutableStateOf(false)
 
-    // This helper listens for brightness changes around the phone.
+    // Helper that listens for brightness changes around the phone.
     private lateinit var ambientLightSensor: AmbientLightSensor
 
-    // This controller decides which theme should be used for a light reading.
+    // Controller that decides which theme should be used for a light reading.
     private val ambientLightThemeController = AmbientLightThemeController()
 
-    // Remembers whether the phone has an ambient light sensor.
+    // Remember whether the phone has an ambient light sensor.
     private var hasAmbientLightSensor = false
 
-    // Remembers whether the Activity is currently visible.
+    // Helper that listens for nearby objects using the proximity sensor.
+    private lateinit var proximitySensor: ProximitySensor
+
+    // Remember whether the phone has a proximity sensor.
+    private var hasProximitySensor = false
+
+    // True when an object is close to the phone.
+    // Shake detection will be paused while this value is true.
+    private var isPhoneNear = false
+
+    // Remember whether the Activity is currently visible.
     private var isActivityResumed = false
 
-    // Prevents duplicate accelerometer listener registrations.
+    // Prevent duplicate accelerometer listener registrations.
     private var isSensorListenerRegistered = false
 
-    // Prevents duplicate ambient light listener registrations.
+    // Prevent duplicate ambient light listener registrations.
     private var isAmbientLightListenerRegistered = false
+
+    // Prevent duplicate proximity listener registrations.
+    private var isProximityListenerRegistered = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,7 +95,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         hasAmbientLightSensor =
             SensorAvailability.hasAmbientLightSensor(this)
 
-        // If the phone has no ambient light sensor, turn off this feature.
+        // Turn off automatic theme switching if the light sensor is missing.
         if (!hasAmbientLightSensor) {
             automaticThemeEnabled = false
         }
@@ -96,6 +109,19 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                 useDarkTheme =
                     ambientLightThemeController.shouldUseDarkTheme(lightLevelInLux)
             }
+        }
+
+        // Check whether this phone has a proximity sensor.
+        hasProximitySensor =
+            SensorAvailability.hasProximitySensor(this)
+
+        // Create the proximity helper.
+        // Its callback tells us whether an object is close to the phone.
+        proximitySensor = ProximitySensor(this) { objectIsNear ->
+
+            // Remember the latest proximity state.
+            // The shake listener checks this before opening Add Expense.
+            isPhoneNear = objectIsNear
         }
 
         setContent {
@@ -124,6 +150,10 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
         isActivityResumed = true
 
+        // Start proximity detection first so it can report nearby objects.
+        // If this sensor is unavailable, shake detection still works normally.
+        startProximityListening()
+
         // Start shake detection only when the setting is enabled.
         if (shakeEnabled) {
             startShakeDetection()
@@ -145,6 +175,10 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
         stopShakeDetection()
         stopAmbientLightListening()
+        stopProximityListening()
+
+        // Reset the proximity state while the Activity is inactive.
+        isPhoneNear = false
     }
 
     // Register the accelerometer listener when shake detection is enabled.
@@ -172,7 +206,6 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     }
 
     // Start receiving ambient light readings.
-    // Return false if the sensor is missing or Android cannot register it.
     private fun startAmbientLightListening(): Boolean {
 
         // Do not try to register a sensor that the phone does not have.
@@ -192,7 +225,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         return isAmbientLightListenerRegistered
     }
 
-    // Stop receiving ambient light readings to avoid unnecessary battery use.
+    // Stop receiving ambient light readings to save battery.
     private fun stopAmbientLightListening() {
         if (isAmbientLightListenerRegistered) {
             ambientLightSensor.stopListening()
@@ -200,7 +233,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         }
     }
 
-    // Handle a missing sensor or a failed listener registration.
+    // Handle a missing ambient light sensor or failed registration.
     private fun handleUnavailableAmbientLightSensor() {
 
         // Turn off the setting so the app does not keep trying to use the sensor.
@@ -218,6 +251,34 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             "Automatic theme switching is unavailable on this device.",
             Toast.LENGTH_LONG
         ).show()
+    }
+
+    // Start receiving proximity readings.
+    private fun startProximityListening(): Boolean {
+
+        // If the phone has no proximity sensor, leave shake detection unchanged.
+        if (!hasProximitySensor) {
+            return false
+        }
+
+        // Avoid registering the same proximity listener twice.
+        if (isProximityListenerRegistered) {
+            return true
+        }
+
+        // Ask the helper to start listening and remember the result.
+        isProximityListenerRegistered =
+            proximitySensor.startListening()
+
+        return isProximityListenerRegistered
+    }
+
+    // Stop receiving proximity readings when the Activity is paused.
+    private fun stopProximityListening() {
+        if (isProximityListenerRegistered) {
+            proximitySensor.stopListening()
+            isProximityListenerRegistered = false
+        }
     }
 
     // Apply changes made using the shake detection Settings switch.
@@ -255,7 +316,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
         if (automaticThemeEnabled) {
 
-            // Start reading the surrounding light if the Activity is visible.
+            // Start reading surrounding light if the Activity is visible.
             if (isActivityResumed) {
                 if (!startAmbientLightListening()) {
                     handleUnavailableAmbientLightSensor()
@@ -277,6 +338,10 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
         // Ignore events that are not from the accelerometer.
         if (event?.sensor?.type != Sensor.TYPE_ACCELEROMETER) return
+
+        // Do not recognise a shake while an object is close to the phone.
+        // For example, this helps prevent accidental activation in a pocket.
+        if (isPhoneNear) return
 
         val x = event.values[0]
         val y = event.values[1]
@@ -304,7 +369,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         }
     }
 
-    // No accuracy adjustment is needed for the accelerometer feature.
+    // No accuracy adjustment is needed for the accelerometer.
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
     }
 }

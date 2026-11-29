@@ -84,7 +84,9 @@ fun HomeScreen(
     shakeEnabled: Boolean,
     shakeCount: Int,
     hasAccelerometer: Boolean,
-    onShakeEnabledChange: (Boolean) -> Unit
+    onShakeEnabledChange: (Boolean) -> Unit,
+    automaticThemeEnabled: Boolean,
+    onAutomaticThemeEnabledChange: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
 
@@ -130,15 +132,13 @@ fun HomeScreen(
                     AddExpenseActivity.EXTRA_NOTE
                 ) ?: ""
 
-                // Read the coordinates only if the Add Expense screen returned them.
-                // This keeps the location optional when permission was denied
-                // or the phone could not retrieve its current location.
+                // Read coordinates only if the Add Expense screen returned them.
+                // Location remains optional if permission was denied or unavailable.
                 val latitude = if (
                     data.hasExtra(AddExpenseActivity.EXTRA_LATITUDE)
                 ) {
                     data.getDoubleExtra(
-                        AddExpenseActivity.EXTRA_LATITUDE,
-                        0.0
+                        AddExpenseActivity.EXTRA_LATITUDE, 0.0
                     )
                 } else {
                     null
@@ -148,8 +148,7 @@ fun HomeScreen(
                     data.hasExtra(AddExpenseActivity.EXTRA_LONGITUDE)
                 ) {
                     data.getDoubleExtra(
-                        AddExpenseActivity.EXTRA_LONGITUDE,
-                        0.0
+                        AddExpenseActivity.EXTRA_LONGITUDE, 0.0
                     )
                 } else {
                     null
@@ -181,14 +180,15 @@ fun HomeScreen(
             }
         }
     }
-    // Each new shake opens Add Expense through the same launcher as "+",
-    // so the saved expense comes back to this screen.
+
+    // Each new shake opens Add Expense through the same launcher as "+".
     LaunchedEffect(shakeCount) {
         if (shakeCount > 0) {
             val intent = Intent(context, AddExpenseActivity::class.java)
             addExpenseLauncher.launch(intent)
         }
     }
+
     // Open the Details screen and wait for an edit or delete instruction.
     val detailsLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -230,10 +230,12 @@ fun HomeScreen(
                                 null
                             }
 
-                            if (amount > 0.0 && category.isNotBlank() && date != null) {
-
-                                // Keep the original coordinates when the user edits
-                                // the expense's amount, category, date or note.
+                            if (
+                                amount > 0.0 &&
+                                category.isNotBlank() &&
+                                date != null
+                            ) {
+                                // Keep the original coordinates when editing an expense.
                                 val existingExpense = expenses[expenseIndex]
 
                                 // Replace the old item with the edited version.
@@ -250,7 +252,7 @@ fun HomeScreen(
                         }
 
                         ExpenseDetailsActivity.ACTION_DELETE -> {
-                            // Removing the item from the list updates the Home screen.
+                            // Removing the item updates the Home screen.
                             expenses.removeAt(expenseIndex)
                         }
                     }
@@ -267,20 +269,21 @@ fun HomeScreen(
 
     val totalSpent = currentMonthExpenses.sumOf { it.amount }
     val remainingBudget = monthlyBudget - totalSpent
-    // Calculate how much of the monthly budget has been used.
-    // Keep the value between 0 and 1 because the progress bar uses that range.
+
+    // The progress bar uses a value between zero and one.
     val budgetProgress = (totalSpent / monthlyBudget)
         .toFloat()
         .coerceIn(0f, 1f)
-    // Calculate the real percentage, including values above 100%.
-    // Unlike the progress bar, this value is not capped.
+
+    // This percentage is not capped, so it can show more than 100%.
     val budgetPercentage = (totalSpent / monthlyBudget) * 100
 
-    // Phone's Back button returns to Home instead of closing the app.
+    // Phone Back returns to Home instead of closing the app while on the map.
     BackHandler(enabled = showSpendingMap) {
         showSpendingMap = false
     }
-    // Display the map while keeping the existing expense list in this screen's state.
+
+    // Display the map while keeping the expense list in this screen's state.
     if (showSpendingMap) {
         SpendingMapScreen(
             expenses = expenses,
@@ -295,8 +298,7 @@ fun HomeScreen(
                     ExpenseDetailsActivity::class.java
                 ).apply {
 
-                    // Pass the expense ID so the existing result handler
-                    // can identify which expense should be edited or deleted.
+                    // Pass the expense ID so the result handler knows which item to edit.
                     putExtra(
                         ExpenseDetailsActivity.EXTRA_EXPENSE_ID,
                         expense.id
@@ -321,8 +323,7 @@ fun HomeScreen(
                     )
                 }
 
-                // Reuse the existing launcher so edits and deletions are handled
-                // by the same result callback as expenses opened from Home.
+                // Reuse the launcher used by expenses opened from Home.
                 detailsLauncher.launch(intent)
             }
         )
@@ -342,7 +343,7 @@ fun HomeScreen(
                             Text("Spending Map")
                         }
 
-                        // Open Settings without leaving the existing Home screen.
+                        // Open Settings without leaving the Home screen.
                         TextButton(
                             onClick = {
                                 showSettingsDialog = true
@@ -351,7 +352,7 @@ fun HomeScreen(
                             Text("Settings")
                         }
 
-                        // Keep the existing monthly budget editing option.
+                        // Keep the monthly budget editing option.
                         TextButton(
                             onClick = {
                                 budgetInput = monthlyBudget.toString()
@@ -366,7 +367,7 @@ fun HomeScreen(
             floatingActionButton = {
                 FloatingActionButton(
                     onClick = {
-                        // Explicit Intent opens our own Add Expense Activity.
+                        // Explicit Intent opens our Add Expense Activity.
                         val intent = Intent(context, AddExpenseActivity::class.java)
                         addExpenseLauncher.launch(intent)
                     }
@@ -406,6 +407,7 @@ fun HomeScreen(
                             )
 
                             Text(text = "Budget: €%.2f".format(monthlyBudget))
+
                             LinearProgressIndicator(
                                 progress = { budgetProgress },
                                 modifier = Modifier.fillMaxWidth(),
@@ -418,7 +420,9 @@ fun HomeScreen(
                             )
 
                             Text(
-                                text = "%.1f%% of monthly budget used".format(budgetPercentage),
+                                text = "%.1f%% of monthly budget used".format(
+                                    budgetPercentage
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (remainingBudget < 0) {
                                     MaterialTheme.colorScheme.error
@@ -426,6 +430,7 @@ fun HomeScreen(
                                     MaterialTheme.colorScheme.onPrimaryContainer
                                 }
                             )
+
                             Text(
                                 text = if (remainingBudget >= 0) {
                                     "Remaining: €%.2f".format(remainingBudget)
@@ -433,10 +438,8 @@ fun HomeScreen(
                                     "Over budget by: €%.2f".format(-remainingBudget)
                                 },
                                 color = if (remainingBudget < 0) {
-                                    // Use the theme's warning/error colour when spending exceeds the budget.
                                     MaterialTheme.colorScheme.error
                                 } else {
-                                    // Keep the normal card text colour while the budget is still available.
                                     MaterialTheme.colorScheme.onPrimaryContainer
                                 }
                             )
@@ -545,111 +548,151 @@ fun HomeScreen(
                 }
             }
         }
+    }
 
-        // Settings dialog contains the shake detection on/off switch.
-        if (showSettingsDialog) {
-            AlertDialog(
-                onDismissRequest = {
-                    showSettingsDialog = false
-                },
-                title = {
-                    Text("Settings")
-                },
-                text = {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+    // Settings contains the shake and automatic theme switches.
+    if (showSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showSettingsDialog = false
+            },
+            title = {
+                Text("Settings")
+            },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+
+                    // Shake detection setting.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Column(
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = "Shake to add expense",
-                                    style = MaterialTheme.typography.bodyLarge
-                                )
+                            Text(
+                                text = "Shake to add expense",
+                                style = MaterialTheme.typography.bodyLarge
+                            )
 
+                            Text(
+                                text = "Shake your phone to open the Add Expense screen.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+
+                            // Explain why the switch is disabled without an accelerometer.
+                            if (!hasAccelerometer) {
                                 Text(
-                                    text = "Shake your phone to open the Add Expense screen.",
+                                    text = "Your phone doesn't support shake detection.",
+                                    color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodySmall
                                 )
-                                // Explain why the switch is disabled on phones without the sensor.
-                                if (!hasAccelerometer) {
-                                    Text(
-                                        text = "Your phone doesn't support shake detection.",
-                                        color = MaterialTheme.colorScheme.error,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
                             }
+                        }
 
-                            Switch(
-                                checked = shakeEnabled && hasAccelerometer,
-                                enabled = hasAccelerometer,
-                                onCheckedChange = { enabled ->
-                                    // Tell MainActivity to enable or disable the sensor.
-                                    onShakeEnabledChange(enabled)
-                                }
+                        Switch(
+                            checked = shakeEnabled && hasAccelerometer,
+                            enabled = hasAccelerometer,
+                            onCheckedChange = { enabled ->
+                                onShakeEnabledChange(enabled)
+                            }
+                        )
+                    }
+
+                    // Automatic light/dark theme setting.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = "Automatic light/dark theme",
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+
+                            Text(
+                                text = "Use the phone's surrounding light level to choose the app theme.",
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            showSettingsDialog = false
-                        }
-                    ) {
-                        Text("Done")
-                    }
-                }
-            )
-        }
 
-        // A small dialog lets the user change their monthly spending limit.
-        if (showBudgetDialog) {
-            AlertDialog(
-                onDismissRequest = { showBudgetDialog = false },
-                title = { Text("Monthly budget") },
-                text = {
-                    OutlinedTextField(
-                        value = budgetInput,
-                        onValueChange = { budgetInput = it },
-                        label = { Text("Budget amount (€)") },
-                        singleLine = true
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            val newBudget = budgetInput.toDoubleOrNull()
-
-                            if (newBudget != null && newBudget > 0.0) {
-                                monthlyBudget = newBudget
-                                showBudgetDialog = false
-                            } else {
-                                Toast.makeText(
-                                    context,
-                                    "Enter a valid budget greater than zero.",
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                        Switch(
+                            checked = automaticThemeEnabled,
+                            onCheckedChange = { enabled ->
+                                onAutomaticThemeEnabledChange(enabled)
                             }
-                        }
-                    ) {
-                        Text("Save")
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = { showBudgetDialog = false }
-                    ) {
-                        Text("Cancel")
+                        )
                     }
                 }
-            )
-        }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showSettingsDialog = false
+                    }
+                ) {
+                    Text("Done")
+                }
+            }
+        )
+    }
+
+    // A small dialog lets the user change the monthly spending limit.
+    if (showBudgetDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showBudgetDialog = false
+            },
+            title = {
+                Text("Monthly budget")
+            },
+            text = {
+                OutlinedTextField(
+                    value = budgetInput,
+                    onValueChange = {
+                        budgetInput = it
+                    },
+                    label = {
+                        Text("Budget amount (€)")
+                    },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val newBudget = budgetInput.toDoubleOrNull()
+
+                        if (newBudget != null && newBudget > 0.0) {
+                            monthlyBudget = newBudget
+                            showBudgetDialog = false
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "Enter a valid budget greater than zero.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showBudgetDialog = false
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }

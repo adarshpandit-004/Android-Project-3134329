@@ -7,6 +7,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -38,7 +39,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private var shakeEnabled by mutableStateOf(true)
     private var shakeCount by mutableStateOf(0)
 
-    // The automatic theme setting starts enabled.
+    // Controls whether automatic light and dark theme switching is enabled.
     private var automaticThemeEnabled by mutableStateOf(true)
 
     // This value controls whether SpendMap displays its dark or light theme.
@@ -46,6 +47,12 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
     // This helper listens for brightness changes around the phone.
     private lateinit var ambientLightSensor: AmbientLightSensor
+
+    // This controller decides which theme should be used for a light reading.
+    private val ambientLightThemeController = AmbientLightThemeController()
+
+    // Remembers whether the phone has an ambient light sensor.
+    private var hasAmbientLightSensor = false
 
     // Remembers whether the Activity is currently visible.
     private var isActivityResumed = false
@@ -70,6 +77,15 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         accelerometer = sensorManager.getDefaultSensor(
             Sensor.TYPE_ACCELEROMETER
         )
+
+        // Check whether this phone supports automatic theme switching.
+        hasAmbientLightSensor =
+            SensorAvailability.hasAmbientLightSensor(this)
+
+        // If the phone has no ambient light sensor, turn off this feature.
+        if (!hasAmbientLightSensor) {
+            automaticThemeEnabled = false
+        }
 
         // Create the ambient light helper.
         // Its callback receives the latest brightness reading in lux.
@@ -102,10 +118,6 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         }
     }
 
-    // This controller decides whether the current light level means
-    // SpendMap should use its light or dark theme.
-    private val ambientLightThemeController = AmbientLightThemeController()
-
     // Start the sensors when the Activity becomes visible.
     override fun onResume() {
         super.onResume()
@@ -119,7 +131,9 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
         // Start ambient light readings only when automatic theme is enabled.
         if (automaticThemeEnabled) {
-            startAmbientLightListening()
+            if (!startAmbientLightListening()) {
+                handleUnavailableAmbientLightSensor()
+            }
         }
     }
 
@@ -158,13 +172,24 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     }
 
     // Start receiving ambient light readings.
-    private fun startAmbientLightListening() {
+    // Return false if the sensor is missing or Android cannot register it.
+    private fun startAmbientLightListening(): Boolean {
 
-        // Do not register another listener if one is already active.
-        if (isAmbientLightListenerRegistered) return
+        // Do not try to register a sensor that the phone does not have.
+        if (!hasAmbientLightSensor) {
+            return false
+        }
 
+        // There is no need to register the same listener twice.
+        if (isAmbientLightListenerRegistered) {
+            return true
+        }
+
+        // Ask the helper to start listening and remember the result.
         isAmbientLightListenerRegistered =
             ambientLightSensor.startListening()
+
+        return isAmbientLightListenerRegistered
     }
 
     // Stop receiving ambient light readings to avoid unnecessary battery use.
@@ -173,6 +198,26 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             ambientLightSensor.stopListening()
             isAmbientLightListenerRegistered = false
         }
+    }
+
+    // Handle a missing sensor or a failed listener registration.
+    private fun handleUnavailableAmbientLightSensor() {
+
+        // Turn off the setting so the app does not keep trying to use the sensor.
+        automaticThemeEnabled = false
+
+        // Return SpendMap to its normal light theme.
+        useDarkTheme = false
+
+        // Make sure no ambient light listener remains registered.
+        stopAmbientLightListening()
+
+        // Explain why automatic theme switching is unavailable.
+        Toast.makeText(
+            this,
+            "Automatic theme switching is unavailable on this device.",
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     // Apply changes made using the shake detection Settings switch.
@@ -191,14 +236,33 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
     // Apply changes made using the automatic theme Settings switch.
     private fun updateAutomaticTheme(enabled: Boolean) {
+
+        // Do not enable the feature if the phone has no ambient light sensor.
+        if (enabled && !hasAmbientLightSensor) {
+            automaticThemeEnabled = false
+            useDarkTheme = false
+
+            Toast.makeText(
+                this,
+                "Your phone does not have an ambient light sensor.",
+                Toast.LENGTH_LONG
+            ).show()
+
+            return
+        }
+
         automaticThemeEnabled = enabled
 
         if (automaticThemeEnabled) {
-            // Start reading the surrounding light when the setting is enabled.
+
+            // Start reading the surrounding light if the Activity is visible.
             if (isActivityResumed) {
-                startAmbientLightListening()
+                if (!startAmbientLightListening()) {
+                    handleUnavailableAmbientLightSensor()
+                }
             }
         } else {
+
             // Stop reading light levels and return to the light theme.
             stopAmbientLightListening()
             useDarkTheme = false

@@ -1,6 +1,8 @@
+
 package ie.example.spendmap
 
 import android.content.Context
+import android.content.Intent
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -9,9 +11,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import ie.example.spendmap.ui.theme.SpendMapTheme
@@ -24,123 +25,95 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     // This stores the phone's accelerometer, if the device has one.
     private var accelerometer: Sensor? = null
 
+    // This controls whether shaking can open the Add Expense screen.
+    private val shakeEnabled = mutableStateOf(true)
+
     // A shake must pass this acceleration threshold to be recognised.
     private val shakeThreshold = 12f
 
     // This records when the previous shake was detected.
     private var lastShakeTime = 0L
 
-    // Prevents the phone from opening Add Expense repeatedly within one second.
+    // Prevents repeated shakes from opening Add Expense too quickly.
     private val shakeCooldown = 1000L
 
-    // The shake setting starts enabled and is kept in memory for this milestone.
-    // Compose observes this value, so the Settings switch updates when it changes.
-    private var shakeEnabled by mutableStateOf(true)
-    // Goes up by one each time a shake is detected. HomeScreen watches it.
-    private var shakeCount by mutableStateOf(0)
+    // This stores the light sensor helper while the Activity is alive.
+    private lateinit var ambientLightSensor: AmbientLightSensor
 
-    // Remembers whether this Activity is currently in its active state.
-    private var isActivityResumed = false
+    // This helper decides whether the surrounding light calls for dark mode.
+    private val ambientThemeController = AmbientLightThemeController()
 
-    // Prevents us from registering the same sensor listener more than once.
-    private var isSensorListenerRegistered = false
+    // Compose observes this value and redraws the app when it changes.
+    // The app starts with the light theme until the first sensor reading arrives.
+    private val useDarkTheme = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         enableEdgeToEdge()
 
-        // Get the Android sensor service before trying to access the accelerometer.
-        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        // Get Android's sensor service before accessing any device sensors.
+        sensorManager = getSystemService(
+            Context.SENSOR_SERVICE
+        ) as SensorManager
 
-        // Check whether the phone has an accelerometer.
-        // If it does not, this value remains null and shake detection stays inactive.
-        accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        // Find the accelerometer. If it is unavailable, shake detection
+        // simply remains inactive and the normal Add Expense button still works.
+        accelerometer = sensorManager.getDefaultSensor(
+            Sensor.TYPE_ACCELEROMETER
+        )
+
+        // Create the ambient light helper and pass each new light reading
+        // through the theme controller before updating Compose state.
+        ambientLightSensor = AmbientLightSensor(this) { lightLevelInLux ->
+
+            val shouldUseDarkTheme =
+                ambientThemeController.shouldUseDarkTheme(lightLevelInLux)
+
+            useDarkTheme.value = shouldUseDarkTheme
+        }
 
         setContent {
-            SpendMapTheme {
-                // Pass the current setting to the Home screen.
-                // The callback lets the Settings switch update this Activity's value.
+            // Apply the colour scheme selected by the ambient light sensor.
+            SpendMapTheme(darkTheme = useDarkTheme.value) {
                 SpendMapApp(
-                    shakeEnabled = shakeEnabled,
-                    shakeCount = shakeCount,
-                    hasAccelerometer = accelerometer != null,
+                    shakeEnabled = shakeEnabled.value,
                     onShakeEnabledChange = { enabled ->
-                        updateShakeDetection(enabled)
+                        shakeEnabled.value = enabled
                     }
                 )
             }
         }
     }
 
-    // Start listening for movement when the Activity becomes visible.
+    // Start listening when the activity becomes visible to the user.
     override fun onResume() {
         super.onResume()
 
-        isActivityResumed = true
-
-        // Only listen when the user has enabled shake detection
-        // and the phone actually has an accelerometer.
-        if (shakeEnabled) {
-            startShakeDetection()
-        }
-    }
-
-    // Stop listening when the Activity is no longer visible.
-    override fun onPause() {
-        super.onPause()
-
-        isActivityResumed = false
-        stopShakeDetection()
-    }
-
-    // Register the accelerometer listener when shake detection is enabled.
-    private fun startShakeDetection() {
-
-        // If the phone does not have an accelerometer, there is nothing to register.
-        val sensor = accelerometer ?: return
-
-        // Avoid registering the same listener more than once.
-        if (!isSensorListenerRegistered) {
+        // Start accelerometer listening for the shake shortcut.
+        accelerometer?.let { sensor ->
             sensorManager.registerListener(
                 this,
                 sensor,
                 SensorManager.SENSOR_DELAY_UI
             )
-
-            isSensorListenerRegistered = true
         }
+
+        // Start ambient light readings for automatic theme switching.
+        ambientLightSensor.startListening()
     }
 
-    // Unregister the listener when shake detection is disabled or the Activity pauses.
-    private fun stopShakeDetection() {
-        if (isSensorListenerRegistered) {
-            sensorManager.unregisterListener(this)
-            isSensorListenerRegistered = false
-        }
+    // Stop listening when the activity is no longer in the foreground.
+    override fun onPause() {
+        super.onPause()
+
+        // Stop both sensor listeners to avoid unnecessary battery use.
+        sensorManager.unregisterListener(this)
+        ambientLightSensor.stopListening()
     }
 
-    // Called when the user changes the shake setting in the Settings dialog.
-    private fun updateShakeDetection(enabled: Boolean) {
-
-        // Update the setting that is shared with the Home screen.
-        shakeEnabled = enabled
-
-        // Apply the change immediately if the Activity is currently visible.
-        if (isActivityResumed) {
-            if (shakeEnabled) {
-                startShakeDetection()
-            } else {
-                stopShakeDetection()
-            }
-        }
-    }
-
-    // Android calls this method whenever the accelerometer reports new movement.
+    // Android calls this method whenever the accelerometer reports movement.
     override fun onSensorChanged(event: SensorEvent?) {
-
-        // Do nothing if shake detection has been switched off.
-        if (!shakeEnabled) return
 
         // Ignore events that do not come from the accelerometer.
         if (event?.sensor?.type != Sensor.TYPE_ACCELEROMETER) return
@@ -152,51 +125,57 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         // Calculate the total acceleration across all three directions.
         val acceleration = kotlin.math.sqrt(x * x + y * y + z * z)
 
-        // Remove the effect of gravity to focus on the phone's movement.
+        // Remove gravity so we focus on the phone's movement.
         val movement = kotlin.math.abs(
             acceleration - SensorManager.GRAVITY_EARTH
         )
 
         val currentTime = System.currentTimeMillis()
 
-        // Only recognise a shake if it passes the threshold and cooldown.
-        if (movement > shakeThreshold &&
+        // Only recognise a shake if it passes the movement threshold,
+        // the cooldown period, and the user's Settings switch is enabled.
+        if (shakeEnabled.value &&
+            movement > shakeThreshold &&
             currentTime - lastShakeTime > shakeCooldown
         ) {
             lastShakeTime = currentTime
 
-            // Tell HomeScreen a shake happened; it opens Add Expense
-            // through the same launcher as the "+" button, so the result is saved.
-            shakeCount++
+            // Reuse the existing AddExpenseActivity when a shake is detected.
+            val addExpenseIntent = Intent(
+                this,
+                AddExpenseActivity::class.java
+            )
+
+            startActivity(addExpenseIntent)
         }
     }
 
-    // This callback is not needed for our accelerometer functionality.
+    // The accelerometer feature does not need accuracy updates.
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+        // No action is needed here.
     }
 }
 
 // Main entry point for the SpendMap application.
-@Composable
+@androidx.compose.runtime.Composable
 fun SpendMapApp(
-    shakeEnabled: Boolean = true,
-    shakeCount: Int = 0,
-    hasAccelerometer: Boolean = true,
-    onShakeEnabledChange: (Boolean) -> Unit = {}
+    shakeEnabled: Boolean,
+    onShakeEnabledChange: (Boolean) -> Unit
 ) {
     HomeScreen(
         shakeEnabled = shakeEnabled,
-        shakeCount = shakeCount,
-        hasAccelerometer = hasAccelerometer,
         onShakeEnabledChange = onShakeEnabledChange
     )
 }
 
 // Preview the SpendMap Home screen in Android Studio.
 @Preview(showBackground = true)
-@Composable
+@androidx.compose.runtime.Composable
 fun SpendMapPreview() {
     SpendMapTheme {
-        SpendMapApp()
+        HomeScreen(
+            shakeEnabled = true,
+            onShakeEnabledChange = {}
+        )
     }
 }

@@ -389,7 +389,12 @@ fun HomeScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                            // Used a soft red background when spending exceeds the budget.
+                            containerColor = if (remainingBudget < 0) {
+                                MaterialTheme.colorScheme.errorContainer
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer
+                            }
                         )
                     ) {
                         Column(
@@ -425,7 +430,7 @@ fun HomeScreen(
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (remainingBudget < 0) {
-                                    MaterialTheme.colorScheme.error
+                                    MaterialTheme.colorScheme.onErrorContainer
                                 } else {
                                     MaterialTheme.colorScheme.onPrimaryContainer
                                 }
@@ -438,7 +443,7 @@ fun HomeScreen(
                                     "Over budget by: €%.2f".format(-remainingBudget)
                                 },
                                 color = if (remainingBudget < 0) {
-                                    MaterialTheme.colorScheme.error
+                                    MaterialTheme.colorScheme.onErrorContainer
                                 } else {
                                     MaterialTheme.colorScheme.onPrimaryContainer
                                 }

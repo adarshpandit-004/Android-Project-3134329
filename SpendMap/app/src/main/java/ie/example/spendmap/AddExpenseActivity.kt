@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import ie.example.spendmap.location.LocationHelper
 import ie.example.spendmap.ui.theme.SpendMapTheme
 import java.time.LocalDate
 

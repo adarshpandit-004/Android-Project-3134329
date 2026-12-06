@@ -1,4 +1,4 @@
-package ie.example.spendmap
+package ie.example.spendmap.location
 
 import android.Manifest
 import android.content.Context

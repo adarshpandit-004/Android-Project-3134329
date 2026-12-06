@@ -371,6 +371,43 @@ fun HomeScreen(
                     )
                 }
 
+                item {
+                    ExpenseList(
+                        expenses = expenses,
+                        onExpenseClick = { expense ->
+
+                            // Open the Details screen for the selected expense.
+                            val intent = Intent(
+                                context,
+                                ExpenseDetailsActivity::class.java
+                            ).apply {
+                                putExtra(
+                                    ExpenseDetailsActivity.EXTRA_EXPENSE_ID,
+                                    expense.id
+                                )
+                                putExtra(
+                                    ExpenseDetailsActivity.EXTRA_AMOUNT,
+                                    expense.amount
+                                )
+                                putExtra(
+                                    ExpenseDetailsActivity.EXTRA_CATEGORY,
+                                    expense.category
+                                )
+                                putExtra(
+                                    ExpenseDetailsActivity.EXTRA_DATE,
+                                    expense.date.toString()
+                                )
+                                putExtra(
+                                    ExpenseDetailsActivity.EXTRA_NOTE,
+                                    expense.note
+                                )
+                            }
+
+                            detailsLauncher.launch(intent)
+                        }
+                    )
+                }
+
                 if (expenses.isEmpty()) {
                     item {
                         Text("No expenses yet. Tap + to add your first expense.")

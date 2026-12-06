@@ -1,4 +1,3 @@
-
 package ie.example.spendmap.ui.home
 
 import ie.example.spendmap.data.Expense
@@ -14,7 +13,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,9 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
@@ -406,84 +402,6 @@ fun HomeScreen(
                             detailsLauncher.launch(intent)
                         }
                     )
-                }
-
-                if (expenses.isEmpty()) {
-                    item {
-                        Text("No expenses yet. Tap + to add your first expense.")
-                    }
-                } else {
-                    items(
-                        items = expenses.sortedByDescending { it.date },
-                        key = { it.id }
-                    ) { expense ->
-
-                        // Tapping an expense opens its Details screen.
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    val intent = Intent(
-                                        context,
-                                        ExpenseDetailsActivity::class.java
-                                    ).apply {
-                                        putExtra(
-                                            ExpenseDetailsActivity.EXTRA_EXPENSE_ID,
-                                            expense.id
-                                        )
-                                        putExtra(
-                                            ExpenseDetailsActivity.EXTRA_AMOUNT,
-                                            expense.amount
-                                        )
-                                        putExtra(
-                                            ExpenseDetailsActivity.EXTRA_CATEGORY,
-                                            expense.category
-                                        )
-                                        putExtra(
-                                            ExpenseDetailsActivity.EXTRA_DATE,
-                                            expense.date.toString()
-                                        )
-                                        putExtra(
-                                            ExpenseDetailsActivity.EXTRA_NOTE,
-                                            expense.note
-                                        )
-                                    }
-
-                                    detailsLauncher.launch(intent)
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(
-                                        text = expense.category,
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
-
-                                    Text(
-                                        text = expense.note.ifBlank { "No note" },
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-
-                                    Text(
-                                        text = expense.date.toString(),
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-
-                                Text(
-                                    text = "€%.2f".format(expense.amount),
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                            }
-                        }
-                    }
                 }
             }
         }

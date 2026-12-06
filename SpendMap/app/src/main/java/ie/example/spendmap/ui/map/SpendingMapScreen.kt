@@ -1,5 +1,4 @@
-
-package ie.example.spendmap
+package ie.example.spendmap.ui.map
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -10,6 +9,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import ie.example.spendmap.data.Expense
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

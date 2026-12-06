@@ -35,13 +35,13 @@
         </activity>
 
         <activity
-            android:name=".AddExpenseActivity"
+            android:name=".ui.add.AddExpenseActivity"
             android:exported="false"
             android:label="Add Expense"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".ExpenseDetailsActivity"
+            android:name=".ui.details.ExpenseDetailsActivity"
             android:exported="false"
             android:label="Expense Details"
             android:windowSoftInputMode="adjustResize" />

@@ -1,5 +1,4 @@
-
-package ie.example.spendmap
+package ie.example.spendmap.ui.home
 
 import android.app.Activity
 import android.content.Context
@@ -42,8 +41,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import ie.example.spendmap.ui.add.AddExpenseActivity
+import ie.example.spendmap.ui.details.ExpenseDetailsActivity
+import ie.example.spendmap.ui.map.SpendingMapScreen
 import ie.example.spendmap.data.sampleExpenses
 import java.time.LocalDate
+import kotlin.text.get
 
 // Prepare a monthly spending summary and open Android's sharing menu.
 fun shareMonthlySummary(

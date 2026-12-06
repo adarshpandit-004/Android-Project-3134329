@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
+import ie.example.spendmap.ui.home.HomeScreen
 import ie.example.spendmap.sensors.AmbientLightSensor
 import ie.example.spendmap.sensors.AmbientLightThemeController
 import ie.example.spendmap.sensors.ProximitySensor

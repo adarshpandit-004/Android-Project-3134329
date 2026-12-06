@@ -1,4 +1,4 @@
-package ie.example.spendmap
+package ie.example.spendmap.ui.add
 
 import android.Manifest
 import android.content.Intent

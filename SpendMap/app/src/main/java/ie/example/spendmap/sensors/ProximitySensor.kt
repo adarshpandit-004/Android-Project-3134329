@@ -1,5 +1,4 @@
-
-package ie.example.spendmap
+package ie.example.spendmap.sensors
 
 import android.content.Context
 import android.hardware.Sensor

@@ -16,6 +16,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
+import ie.example.spendmap.sensors.AmbientLightSensor
+import ie.example.spendmap.sensors.AmbientLightThemeController
+import ie.example.spendmap.sensors.ProximitySensor
+import ie.example.spendmap.sensors.SensorAvailability
 import ie.example.spendmap.ui.theme.SpendMapTheme
 
 class MainActivity : ComponentActivity(), SensorEventListener {

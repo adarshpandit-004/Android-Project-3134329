@@ -1,5 +1,4 @@
-
-package ie.example.spendmap
+package ie.example.spendmap.sensors
 
 // This helper decides whether SpendMap should use its light or dark theme
 // based on the brightness readings received from the ambient light sensor.

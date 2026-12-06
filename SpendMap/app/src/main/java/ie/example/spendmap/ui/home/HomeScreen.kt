@@ -24,7 +24,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -502,53 +501,27 @@ fun HomeScreen(
 
     // A small dialog lets the user change the monthly spending limit.
     if (showBudgetDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                showBudgetDialog = false
+        BudgetDialog(
+            budgetInput = budgetInput,
+            onBudgetInputChange = { newValue ->
+                budgetInput = newValue
             },
-            title = {
-                Text("Monthly budget")
-            },
-            text = {
-                OutlinedTextField(
-                    value = budgetInput,
-                    onValueChange = {
-                        budgetInput = it
-                    },
-                    label = {
-                        Text("Budget amount (€)")
-                    },
-                    singleLine = true
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val newBudget = budgetInput.toDoubleOrNull()
+            onSave = {
+                val newBudget = budgetInput.toDoubleOrNull()
 
-                        if (newBudget != null && newBudget > 0.0) {
-                            monthlyBudget = newBudget
-                            showBudgetDialog = false
-                        } else {
-                            Toast.makeText(
-                                context,
-                                "Enter a valid budget greater than zero.",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    }
-                ) {
-                    Text("Save")
+                if (newBudget != null && newBudget > 0.0) {
+                    monthlyBudget = newBudget
+                    showBudgetDialog = false
+                } else {
+                    Toast.makeText(
+                        context,
+                        "Enter a valid budget greater than zero.",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showBudgetDialog = false
-                    }
-                ) {
-                    Text("Cancel")
-                }
+            onDismiss = {
+                showBudgetDialog = false
             }
         )
     }

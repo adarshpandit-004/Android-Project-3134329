@@ -1,4 +1,4 @@
-package ie.example.spendmap
+package ie.example.spendmap.data
 
 import java.time.LocalDate
 

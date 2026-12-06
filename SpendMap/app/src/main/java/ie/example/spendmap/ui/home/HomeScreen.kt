@@ -1,7 +1,13 @@
+
 package ie.example.spendmap.ui.home
 
+import ie.example.spendmap.data.Expense
+import ie.example.spendmap.data.sampleExpenses
+import ie.example.spendmap.ui.add.AddExpenseActivity
+import ie.example.spendmap.ui.details.ExpenseDetailsActivity
+import ie.example.spendmap.ui.map.SpendingMapScreen
+
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -18,12 +24,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -41,46 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import ie.example.spendmap.ui.add.AddExpenseActivity
-import ie.example.spendmap.ui.details.ExpenseDetailsActivity
-import ie.example.spendmap.ui.map.SpendingMapScreen
-import ie.example.spendmap.data.sampleExpenses
 import java.time.LocalDate
-import kotlin.text.get
-
-// Prepare a monthly spending summary and open Android's sharing menu.
-fun shareMonthlySummary(
-    context: Context,
-    totalSpent: Double,
-    monthlyBudget: Double,
-    expenseCount: Int
-) {
-    val remainingBudget = monthlyBudget - totalSpent
-
-    // Build a readable message that the user can send to someone.
-    val summary = """
-        SpendMap - Monthly Spending Summary
-
-        Total expenses: $expenseCount
-        Total spent: €${"%.2f".format(totalSpent)}
-        Monthly budget: €${"%.2f".format(monthlyBudget)}
-        Remaining budget: €${"%.2f".format(remainingBudget)}
-
-        Tracked using SpendMap.
-    """.trimIndent()
-
-    // ACTION_SEND asks Android to find an app that can share text.
-    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "My SpendMap Monthly Summary")
-        putExtra(Intent.EXTRA_TEXT, summary)
-    }
-
-    // Let the user choose which installed app should receive the summary.
-    context.startActivity(
-        Intent.createChooser(shareIntent, "Share monthly summary")
-    )
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -272,7 +236,6 @@ fun HomeScreen(
     }
 
     val totalSpent = currentMonthExpenses.sumOf { it.amount }
-    val remainingBudget = monthlyBudget - totalSpent
 
     // The progress bar uses a value between zero and one.
     val budgetProgress = (totalSpent / monthlyBudget)
@@ -389,86 +352,16 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
 
+                // The budget display is now handled by its own composable.
                 item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            // Used a soft red background when spending exceeds the budget.
-                            containerColor = if (remainingBudget < 0) {
-                                MaterialTheme.colorScheme.errorContainer
-                            } else {
-                                MaterialTheme.colorScheme.primaryContainer
-                            }
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "Monthly spending",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-
-                            Text(
-                                text = "€%.2f".format(totalSpent),
-                                style = MaterialTheme.typography.headlineLarge
-                            )
-
-                            Text(text = "Budget: €%.2f".format(monthlyBudget))
-
-                            LinearProgressIndicator(
-                                progress = { budgetProgress },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = if (remainingBudget < 0) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                },
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
-
-                            Text(
-                                text = "%.1f%% of monthly budget used".format(
-                                    budgetPercentage
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (remainingBudget < 0) {
-                                    MaterialTheme.colorScheme.onErrorContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                }
-                            )
-
-                            Text(
-                                text = if (remainingBudget >= 0) {
-                                    "Remaining: €%.2f".format(remainingBudget)
-                                } else {
-                                    "Over budget by: €%.2f".format(-remainingBudget)
-                                },
-                                color = if (remainingBudget < 0) {
-                                    MaterialTheme.colorScheme.onErrorContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                }
-                            )
-
-                            // Share the current month's totals and expense count.
-                            Button(
-                                onClick = {
-                                    shareMonthlySummary(
-                                        context = context,
-                                        totalSpent = totalSpent,
-                                        monthlyBudget = monthlyBudget,
-                                        expenseCount = currentMonthExpenses.size
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Share Monthly Summary")
-                            }
-                        }
-                    }
+                    BudgetCard(
+                        context = context,
+                        totalSpent = totalSpent,
+                        monthlyBudget = monthlyBudget,
+                        budgetProgress = budgetProgress,
+                        budgetPercentage = budgetPercentage,
+                        expenseCount = currentMonthExpenses.size
+                    )
                 }
 
                 item {

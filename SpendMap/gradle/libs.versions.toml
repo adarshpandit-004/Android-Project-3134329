@@ -13,6 +13,12 @@ composeBom = "2026.02.01"
 playServicesLocation = "21.3.0"
 osmdroid = "6.1.20"
 
+# Room stores expenses in a local SQLite database.
+room = "2.8.5"
+
+# KSP processes Room annotations and generates database code.
+ksp = "2.3.4"
+
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
@@ -29,12 +35,21 @@ androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 
-# Used to retrieve the phone's current location for an expense.
+# Location services used when the user adds a location to an expense.
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
 
-# Displays OpenStreetMap maps and supports map markers.
+# OpenStreetMap library used by the Spending Map screen.
 osmdroid = { group = "org.osmdroid", name = "osmdroid-android", version.ref = "osmdroid" }
+
+# Room runtime provides the database functionality.
+androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
+
+# Room compiler generates the code required by Room.
+androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+
+# Kotlin Symbol Processing plugin used by Room.
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

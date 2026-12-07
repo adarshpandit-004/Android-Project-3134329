@@ -2,7 +2,6 @@
 package ie.example.spendmap.ui.home
 
 import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,9 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-// This component displays the user's monthly spending and budget progress.
-// The values are passed in from HomeScreen so this component does not
-// need to manage or calculate the app's expense data itself.
+// This component displays monthly spending and budget progress.
+// The values are supplied by HomeScreen, which owns the expense data.
 @Composable
 fun BudgetCard(
     context: Context,
@@ -29,16 +27,15 @@ fun BudgetCard(
     budgetPercentage: Double,
     expenseCount: Int
 ) {
-    // Calculate how much money is left in the monthly budget.
-    // A negative result means the user has spent more than planned.
+    // Calculate how much money remains in the monthly budget.
     val remainingBudget = monthlyBudget - totalSpent
     val isOverBudget = remainingBudget < 0
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            // Use the soft red container when the budget is exceeded.
-            // Otherwise, keep the normal soft green budget card.
+            // Use a soft red background when spending exceeds the budget.
+            // Otherwise, display the normal soft green budget card.
             containerColor = if (isOverBudget) {
                 MaterialTheme.colorScheme.errorContainer
             } else {
@@ -64,8 +61,7 @@ fun BudgetCard(
                 text = "Budget: €%.2f".format(monthlyBudget)
             )
 
-            // This bar gives the user a quick visual indication
-            // of how much of the monthly budget has been used.
+            // Show how much of the monthly budget has been used.
             LinearProgressIndicator(
                 progress = { budgetProgress },
                 modifier = Modifier.fillMaxWidth(),
@@ -102,35 +98,14 @@ fun BudgetCard(
                 }
             )
 
-            // Android's sharing menu lets the user send their monthly
-            // spending summary through an app they have installed.
+            // The separate sharing function handles the Android share menu.
             Button(
                 onClick = {
-                    val summary = """
-                        SpendMap - Monthly Spending Summary
-
-                        Total expenses: $expenseCount
-                        Total spent: €${"%.2f".format(totalSpent)}
-                        Monthly budget: €${"%.2f".format(monthlyBudget)}
-                        Remaining budget: €${"%.2f".format(remainingBudget)}
-
-                        Tracked using SpendMap.
-                    """.trimIndent()
-
-                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(
-                            Intent.EXTRA_SUBJECT,
-                            "My SpendMap Monthly Summary"
-                        )
-                        putExtra(Intent.EXTRA_TEXT, summary)
-                    }
-
-                    context.startActivity(
-                        Intent.createChooser(
-                            shareIntent,
-                            "Share monthly summary"
-                        )
+                    shareMonthlySummary(
+                        context = context,
+                        totalSpent = totalSpent,
+                        monthlyBudget = monthlyBudget,
+                        expenseCount = expenseCount
                     )
                 },
                 modifier = Modifier.fillMaxWidth()

@@ -2,6 +2,9 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+
+    // KSP runs Room's compiler to generate database implementation code.
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -55,6 +58,12 @@ dependencies {
 
     // Displays OpenStreetMap maps inside the Android app.
     implementation(libs.osmdroid)
+
+    // Room provides the local database used to store expenses.
+    implementation(libs.androidx.room.runtime)
+
+    // KSP uses this compiler to generate Room's database code.
+    ksp(libs.androidx.room.compiler)
 
     testImplementation(libs.junit)
 

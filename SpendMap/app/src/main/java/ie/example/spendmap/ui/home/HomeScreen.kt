@@ -3,16 +3,14 @@ package ie.example.spendmap.ui.home
 import ie.example.spendmap.data.Expense
 import ie.example.spendmap.ui.add.AddExpenseActivity
 import ie.example.spendmap.ui.details.ExpenseDetailsActivity
-import ie.example.spendmap.ui.home.HomeViewModel
 import ie.example.spendmap.ui.map.SpendingMapScreen
 
-import android.app.Activity
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,7 +53,7 @@ fun HomeScreen(
     val context = LocalContext.current
 
     // Read the latest expense list from the ViewModel.
-   // The screen recomposes whenever Room reports a change.
+    // The screen recomposes whenever Room reports a change.
     val expenses = homeViewModel.expenses.collectAsState().value
 
     // This is the starting monthly budget. The user can change it below.
@@ -71,73 +69,12 @@ fun HomeScreen(
     // Controls whether Home or the Spending Map is currently displayed.
     var showSpendingMap by remember { mutableStateOf(false) }
 
-    // Open the Add Expense screen and wait for the new expense details.
+    // AddExpenseActivity saves directly to Room, so the launcher does not need
+    // to extract expense extras from the result Intent.
     val addExpenseLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-
-        if (result.resultCode == Activity.RESULT_OK) {
-            val data = result.data
-
-            if (data != null) {
-                val amount = data.getDoubleExtra(
-                    AddExpenseActivity.EXTRA_AMOUNT, 0.0
-                )
-                val category = data.getStringExtra(
-                    AddExpenseActivity.EXTRA_CATEGORY
-                ) ?: ""
-                val dateText = data.getStringExtra(
-                    AddExpenseActivity.EXTRA_DATE
-                ) ?: ""
-                val note = data.getStringExtra(
-                    AddExpenseActivity.EXTRA_NOTE
-                ) ?: ""
-
-                // Read coordinates only if the Add Expense screen returned them.
-                // Location remains optional if permission was denied or unavailable.
-                val latitude = if (
-                    data.hasExtra(AddExpenseActivity.EXTRA_LATITUDE)
-                ) {
-                    data.getDoubleExtra(
-                        AddExpenseActivity.EXTRA_LATITUDE, 0.0
-                    )
-                } else {
-                    null
-                }
-
-                val longitude = if (
-                    data.hasExtra(AddExpenseActivity.EXTRA_LONGITUDE)
-                ) {
-                    data.getDoubleExtra(
-                        AddExpenseActivity.EXTRA_LONGITUDE, 0.0
-                    )
-                } else {
-                    null
-                }
-
-                // Convert the returned date into a LocalDate before saving it.
-                val date = try {
-                    LocalDate.parse(dateText)
-                } catch (exception: Exception) {
-                    null
-                }
-
-                if (amount > 0.0 && category.isNotBlank() && date != null) {
-                    // Create the expense from the details returned by Add Expense.
-                    // The ViewModel sends it to the repository, which stores it in Room.
-                    homeViewModel.insertExpense(
-                        Expense(
-                            amount = amount,
-                            category = category,
-                            date = date,
-                            note = note,
-                            latitude = latitude,
-                            longitude = longitude
-                        )
-                    )
-                }
-            }
-        }
+    ) {
+        // Room updates homeViewModel.expenses automatically once saved.
     }
 
     // Each new shake opens Add Expense through the same launcher as "+".
@@ -153,7 +90,7 @@ fun HomeScreen(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
 
-        if (result.resultCode == Activity.RESULT_OK) {
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
             val data = result.data
 
             if (data != null) {

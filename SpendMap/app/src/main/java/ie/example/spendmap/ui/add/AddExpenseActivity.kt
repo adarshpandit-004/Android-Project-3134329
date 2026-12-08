@@ -1,7 +1,6 @@
 package ie.example.spendmap.ui.add
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -40,8 +39,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import ie.example.spendmap.SpendMapApplication
+import ie.example.spendmap.data.Expense
 import ie.example.spendmap.location.LocationHelper
 import ie.example.spendmap.ui.theme.SpendMapTheme
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 // These states make it clear what is happening during a location request.
@@ -58,46 +61,42 @@ class AddExpenseActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Get the repository that is shared by the rest of the application.
+        val repository =
+            (application as SpendMapApplication).expenseRepository
+
         setContent {
             SpendMapTheme {
                 AddExpenseScreen(
                     onSave = { amount, category, date, note, latitude, longitude ->
 
-                        // Return the expense details and optional coordinates to Home.
-                        val resultIntent = Intent().apply {
-                            putExtra(EXTRA_AMOUNT, amount)
-                            putExtra(EXTRA_CATEGORY, category)
-                            putExtra(EXTRA_DATE, date.toString())
-                            putExtra(EXTRA_NOTE, note)
+                        // Build the expense using the details entered on this screen.
+                        // The default ID is 0, allowing Room to generate a unique ID.
+                        val expense = Expense(
+                            amount = amount,
+                            category = category,
+                            date = date,
+                            note = note,
+                            latitude = latitude,
+                            longitude = longitude
+                        )
 
-                            // Only include coordinates when a location was obtained.
-                            latitude?.let {
-                                putExtra(EXTRA_LATITUDE, it)
-                            }
+                        // Save the expense using the repository.
+                        // Room handles the database operation without blocking the UI.
+                        lifecycleScope.launch {
+                            repository.insertExpense(expense)
 
-                            longitude?.let {
-                                putExtra(EXTRA_LONGITUDE, it)
-                            }
+                            // Close this screen after the database save completes.
+                            finish()
                         }
-
-                        setResult(RESULT_OK, resultIntent)
-                        finish()
                     },
                     onCancel = {
+                        // Close the screen without saving if the user cancels.
                         finish()
                     }
                 )
             }
         }
-    }
-
-    companion object {
-        const val EXTRA_AMOUNT = "expense_amount"
-        const val EXTRA_CATEGORY = "expense_category"
-        const val EXTRA_DATE = "expense_date"
-        const val EXTRA_NOTE = "expense_note"
-        const val EXTRA_LATITUDE = "expense_latitude"
-        const val EXTRA_LONGITUDE = "expense_longitude"
     }
 }
 

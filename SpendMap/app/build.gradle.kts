@@ -1,4 +1,3 @@
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -52,6 +51,9 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+
+    // Provides ViewModel and viewModelScope for background database operations.
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
 
     // Retrieves the phone's current location for saved expenses.
     implementation(libs.play.services.location)

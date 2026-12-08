@@ -3,6 +3,7 @@ package ie.example.spendmap.ui.add
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -84,10 +85,22 @@ class AddExpenseActivity : ComponentActivity() {
                         // Save the expense using the repository.
                         // Room handles the database operation without blocking the UI.
                         lifecycleScope.launch {
-                            repository.insertExpense(expense)
+                            try {
+                                // Wait for Room to finish saving the expense.
+                                repository.insertExpense(expense)
 
-                            // Close this screen after the database save completes.
-                            finish()
+                                // Only close the screen after the save succeeds.
+                                finish()
+
+                            } catch (exception: Exception) {
+                                // Keep the screen open if saving fails, so the user
+                                // does not lose the details they entered.
+                                Toast.makeText(
+                                    this@AddExpenseActivity,
+                                    "Could not save the expense. Please try again.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
                         }
                     },
                     onCancel = {

@@ -54,9 +54,9 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
 
-    // Observe the expenses stored in Room.
-    // When the database changes, Compose automatically refreshes this screen.
-    val expenses by homeViewModel.expenses.collectAsState()
+    // Read the latest expense list from the ViewModel.
+   // The screen recomposes whenever Room reports a change.
+    val expenses = homeViewModel.expenses.collectAsState().value
 
     // This is the starting monthly budget. The user can change it below.
     var monthlyBudget by remember { mutableStateOf(1000.0) }

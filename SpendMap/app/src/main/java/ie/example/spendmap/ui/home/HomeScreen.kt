@@ -1,9 +1,9 @@
 package ie.example.spendmap.ui.home
 
 import ie.example.spendmap.data.Expense
-import ie.example.spendmap.data.sampleExpenses
 import ie.example.spendmap.ui.add.AddExpenseActivity
 import ie.example.spendmap.ui.details.ExpenseDetailsActivity
+import ie.example.spendmap.ui.home.HomeViewModel
 import ie.example.spendmap.ui.map.SpendingMapScreen
 
 import android.app.Activity
@@ -30,7 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -44,6 +44,7 @@ import java.time.LocalDate
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
+    homeViewModel: HomeViewModel,
     shakeEnabled: Boolean,
     shakeCount: Int,
     hasAccelerometer: Boolean,
@@ -53,12 +54,9 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
 
-    // Keep expenses in Compose state so the screen refreshes after changes.
-    val expenses = remember {
-        mutableStateListOf<Expense>().apply {
-            addAll(sampleExpenses)
-        }
-    }
+    // Observe the expenses stored in Room.
+    // When the database changes, Compose automatically refreshes this screen.
+    val expenses by homeViewModel.expenses.collectAsState()
 
     // This is the starting monthly budget. The user can change it below.
     var monthlyBudget by remember { mutableStateOf(1000.0) }
@@ -125,12 +123,10 @@ fun HomeScreen(
                 }
 
                 if (amount > 0.0 && category.isNotBlank() && date != null) {
-                    val newId = (expenses.maxOfOrNull { it.id } ?: 0) + 1
-
-                    // Create the new expense with its optional location coordinates.
-                    expenses.add(
+                    // Create the expense from the details returned by Add Expense.
+                    // The ViewModel sends it to the repository, which stores it in Room.
+                    homeViewModel.insertExpense(
                         Expense(
-                            id = newId,
                             amount = amount,
                             category = category,
                             date = date,
@@ -169,9 +165,9 @@ fun HomeScreen(
                 )
 
                 // Find the selected expense so we can update or remove it.
-                val expenseIndex = expenses.indexOfFirst { it.id == expenseId }
+                val expense = expenses.find { it.id == expenseId }
 
-                if (expenseIndex != -1) {
+                if (expense != null) {
                     when (action) {
                         ExpenseDetailsActivity.ACTION_EDIT -> {
                             val amount = data.getDoubleExtra(
@@ -199,24 +195,23 @@ fun HomeScreen(
                                 date != null
                             ) {
                                 // Keep the original coordinates when editing an expense.
-                                val existingExpense = expenses[expenseIndex]
-
-                                // Replace the old item with the edited version.
-                                expenses[expenseIndex] = Expense(
-                                    id = expenseId,
-                                    amount = amount,
-                                    category = category,
-                                    date = date,
-                                    note = note,
-                                    latitude = existingExpense.latitude,
-                                    longitude = existingExpense.longitude
+                                homeViewModel.updateExpense(
+                                    Expense(
+                                        id = expenseId,
+                                        amount = amount,
+                                        category = category,
+                                        date = date,
+                                        note = note,
+                                        latitude = expense.latitude,
+                                        longitude = expense.longitude
+                                    )
                                 )
                             }
                         }
 
                         ExpenseDetailsActivity.ACTION_DELETE -> {
-                            // Removing the item updates the Home screen.
-                            expenses.removeAt(expenseIndex)
+                            // Deleting from Room updates the observed StateFlow automatically.
+                            homeViewModel.deleteExpense(expense)
                         }
                     }
                 }

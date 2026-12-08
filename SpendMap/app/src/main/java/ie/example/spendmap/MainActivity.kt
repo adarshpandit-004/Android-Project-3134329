@@ -1,4 +1,3 @@
-
 package ie.example.spendmap
 
 import android.content.Context
@@ -16,14 +15,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
-import ie.example.spendmap.ui.home.HomeScreen
+import androidx.lifecycle.ViewModelProvider
 import ie.example.spendmap.sensors.AmbientLightSensor
 import ie.example.spendmap.sensors.AmbientLightThemeController
 import ie.example.spendmap.sensors.ProximitySensor
 import ie.example.spendmap.sensors.SensorAvailability
+import ie.example.spendmap.ui.home.HomeScreen
+import ie.example.spendmap.ui.home.HomeViewModel
+import ie.example.spendmap.ui.home.HomeViewModelFactory
 import ie.example.spendmap.ui.theme.SpendMapTheme
 
 class MainActivity : ComponentActivity(), SensorEventListener {
+
+    // Keep the same HomeViewModel instance while this Activity is alive.
+    private lateinit var homeViewModel: HomeViewModel
 
     // Android uses this manager to access the phone's built-in sensors.
     private lateinit var sensorManager: SensorManager
@@ -83,6 +88,15 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Get the repository created by SpendMapApplication.
+        val repository = (application as SpendMapApplication).expenseRepository
+
+        // Create or retrieve the HomeViewModel using that repository.
+        homeViewModel = ViewModelProvider(
+            this,
+            HomeViewModelFactory(repository)
+        )[HomeViewModel::class.java]
 
         enableEdgeToEdge()
 

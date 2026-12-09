@@ -1,7 +1,7 @@
 package ie.example.spendmap.ui.details
 
-import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -11,22 +11,28 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
+import ie.example.spendmap.SpendMapApplication
+import ie.example.spendmap.data.Expense
+import ie.example.spendmap.data.ExpenseRepository
 import ie.example.spendmap.ui.theme.SpendMapTheme
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 class ExpenseDetailsActivity : ComponentActivity() {
@@ -34,55 +40,117 @@ class ExpenseDetailsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Read the selected expense details sent from the Home screen.
+        // Only the ID is needed to find the expense in the database.
         val expenseId = intent.getIntExtra(EXTRA_EXPENSE_ID, -1)
-        val amount = intent.getDoubleExtra(EXTRA_AMOUNT, 0.0)
-        val category = intent.getStringExtra(EXTRA_CATEGORY) ?: ""
-        val date = intent.getStringExtra(EXTRA_DATE) ?: ""
-        val note = intent.getStringExtra(EXTRA_NOTE) ?: ""
 
-        // Close the screen if the Intent does not contain a valid expense.
         if (expenseId == -1) {
             finish()
             return
         }
 
+        // Get the repository shared by the application.
+        val repository =
+            (application as SpendMapApplication).expenseRepository
+
+        // Load the latest saved version of this expense from Room.
+        lifecycleScope.launch {
+            try {
+                val expense = repository.getExpenseById(expenseId)
+
+                if (expense == null) {
+                    Toast.makeText(
+                        this@ExpenseDetailsActivity,
+                        "This expense could not be found.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    finish()
+                    return@launch
+                }
+
+                // Show the details only after the database record is loaded.
+                showExpenseDetails(expense, repository)
+
+            } catch (exception: Exception) {
+                Toast.makeText(
+                    this@ExpenseDetailsActivity,
+                    "Could not load this expense.",
+                    Toast.LENGTH_LONG
+                ).show()
+                finish()
+            }
+        }
+    }
+
+    private fun showExpenseDetails(
+        expense: Expense,
+        repository: ExpenseRepository
+    ) {
         setContent {
             SpendMapTheme {
                 ExpenseDetailsScreen(
-                    expenseId = expenseId,
-                    startingAmount = amount.toString(),
-                    startingCategory = category,
-                    startingDate = date,
-                    startingNote = note,
+                    expenseId = expense.id,
+                    startingAmount = expense.amount.toString(),
+                    startingCategory = expense.category,
+                    startingDate = expense.date.toString(),
+                    startingNote = expense.note,
 
-                    // Return the edited information to the Home screen.
                     onSave = { newAmount, newCategory, newDate, newNote ->
-                        val result = Intent().apply {
-                            putExtra(EXTRA_EXPENSE_ID, expenseId)
-                            putExtra(EXTRA_AMOUNT, newAmount)
-                            putExtra(EXTRA_CATEGORY, newCategory)
-                            putExtra(EXTRA_DATE, newDate)
-                            putExtra(EXTRA_NOTE, newNote)
-                            putExtra(EXTRA_ACTION, ACTION_EDIT)
-                        }
 
-                        setResult(RESULT_OK, result)
-                        finish()
+                        // Keep the original ID and location while updating the edited fields.
+                        val updatedExpense = expense.copy(
+                            amount = newAmount,
+                            category = newCategory,
+                            date = LocalDate.parse(newDate),
+                            note = newNote
+                        )
+
+                        // Save the updated record directly into Room.
+                        lifecycleScope.launch {
+                            try {
+                                repository.updateExpense(updatedExpense)
+
+                                Toast.makeText(
+                                    this@ExpenseDetailsActivity,
+                                    "Expense updated.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+
+                                finish()
+
+                            } catch (exception: Exception) {
+                                Toast.makeText(
+                                    this@ExpenseDetailsActivity,
+                                    "Could not update the expense. Please try again.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
                     },
 
-                    // Tell the Home screen to remove this expense.
                     onDelete = {
-                        val result = Intent().apply {
-                            putExtra(EXTRA_EXPENSE_ID, expenseId)
-                            putExtra(EXTRA_ACTION, ACTION_DELETE)
-                        }
+                        // Delete the selected record directly from Room.
+                        lifecycleScope.launch {
+                            try {
+                                repository.deleteExpense(expense)
 
-                        setResult(RESULT_OK, result)
-                        finish()
+                                Toast.makeText(
+                                    this@ExpenseDetailsActivity,
+                                    "Expense deleted.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+
+                                finish()
+
+                            } catch (exception: Exception) {
+                                Toast.makeText(
+                                    this@ExpenseDetailsActivity,
+                                    "Could not delete the expense. Please try again.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
                     },
 
-                    // Return without changing anything.
                     onCancel = {
                         setResult(RESULT_CANCELED)
                         finish()
@@ -117,12 +185,18 @@ fun ExpenseDetailsScreen(
     onDelete: () -> Unit,
     onCancel: () -> Unit
 ) {
-    // Keep the existing expense information in editable screen fields.
+    // Start the editable fields with the values loaded from Room.
     var amount by remember(expenseId) { mutableStateOf(startingAmount) }
     var category by remember(expenseId) { mutableStateOf(startingCategory) }
     var date by remember(expenseId) { mutableStateOf(startingDate) }
     var note by remember(expenseId) { mutableStateOf(startingNote) }
     var errorMessage by remember { mutableStateOf("") }
+
+    // Keep track of whether the user has asked to delete this expense.
+    // The record is not deleted until the user confirms.
+    var showDeleteConfirmation by remember {
+        mutableStateOf(false)
+    }
 
     Scaffold(
         topBar = {
@@ -173,7 +247,6 @@ fun ExpenseDetailsScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Display a message when the user enters invalid information.
             if (errorMessage.isNotEmpty()) {
                 Text(
                     text = errorMessage,
@@ -187,7 +260,7 @@ fun ExpenseDetailsScreen(
                 onClick = {
                     val parsedAmount = amount.toDoubleOrNull()
 
-                    // LocalDate checks that the date is a real calendar date.
+                    // LocalDate.parse checks that the date is a real calendar date.
                     val validDate = try {
                         LocalDate.parse(date)
                     } catch (exception: Exception) {
@@ -218,7 +291,10 @@ fun ExpenseDetailsScreen(
             }
 
             OutlinedButton(
-                onClick = onDelete,
+                onClick = {
+                    // Ask for confirmation before removing the expense.
+                    showDeleteConfirmation = true
+                },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Delete Expense")
@@ -232,5 +308,37 @@ fun ExpenseDetailsScreen(
             }
         }
     }
-}
 
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = {
+                showDeleteConfirmation = false
+            },
+            title = {
+                Text("Delete expense?")
+            },
+            text = {
+                Text("This expense will be permanently deleted. Are you sure?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirmation = false
+                        onDelete()
+                    }
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = {
+                        showDeleteConfirmation = false
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}

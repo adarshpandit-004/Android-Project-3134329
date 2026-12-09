@@ -185,40 +185,18 @@ fun HomeScreen(
                 showSpendingMap = false
             },
             onExpenseClick = { expense ->
-
-                // Open the existing Details screen for the selected map marker.
                 val intent = Intent(
                     context,
                     ExpenseDetailsActivity::class.java
                 ).apply {
-
-                    // Pass the expense ID so the result handler knows which item to edit.
+                    // The details screen loads the rest of the expense from Room.
                     putExtra(
                         ExpenseDetailsActivity.EXTRA_EXPENSE_ID,
                         expense.id
                     )
-
-                    // Pass the remaining details needed by the Details screen.
-                    putExtra(
-                        ExpenseDetailsActivity.EXTRA_AMOUNT,
-                        expense.amount
-                    )
-                    putExtra(
-                        ExpenseDetailsActivity.EXTRA_CATEGORY,
-                        expense.category
-                    )
-                    putExtra(
-                        ExpenseDetailsActivity.EXTRA_DATE,
-                        expense.date.toString()
-                    )
-                    putExtra(
-                        ExpenseDetailsActivity.EXTRA_NOTE,
-                        expense.note
-                    )
                 }
 
-                // Reuse the launcher used by expenses opened from Home.
-                detailsLauncher.launch(intent)
+                context.startActivity(intent)
             }
         )
     } else {
@@ -302,35 +280,18 @@ fun HomeScreen(
                     ExpenseList(
                         expenses = expenses,
                         onExpenseClick = { expense ->
-
-                            // Open the Details screen for the selected expense.
                             val intent = Intent(
                                 context,
                                 ExpenseDetailsActivity::class.java
                             ).apply {
+                                // The details screen loads the rest of the expense from Room.
                                 putExtra(
                                     ExpenseDetailsActivity.EXTRA_EXPENSE_ID,
                                     expense.id
                                 )
-                                putExtra(
-                                    ExpenseDetailsActivity.EXTRA_AMOUNT,
-                                    expense.amount
-                                )
-                                putExtra(
-                                    ExpenseDetailsActivity.EXTRA_CATEGORY,
-                                    expense.category
-                                )
-                                putExtra(
-                                    ExpenseDetailsActivity.EXTRA_DATE,
-                                    expense.date.toString()
-                                )
-                                putExtra(
-                                    ExpenseDetailsActivity.EXTRA_NOTE,
-                                    expense.note
-                                )
                             }
 
-                            detailsLauncher.launch(intent)
+                            context.startActivity(intent)
                         }
                     )
                 }

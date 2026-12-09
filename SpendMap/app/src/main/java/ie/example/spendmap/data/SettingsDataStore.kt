@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 // Create one DataStore for the app's saved preferences.
@@ -19,10 +20,12 @@ class SettingsDataStore(private val context: Context) {
     // This key identifies the monthly budget value in DataStore.
     private val monthlyBudgetKey = doublePreferencesKey("monthly_budget")
 
-    // These keys identify the two saved settings.
+    // These keys identify the saved sensor, theme, and alert settings.
     private val shakeEnabledKey = booleanPreferencesKey("shake_enabled")
     private val automaticThemeEnabledKey =
         booleanPreferencesKey("automatic_theme_enabled")
+    private val budgetAlertsEnabledKey =
+        booleanPreferencesKey("budget_alerts_enabled")
 
     // Observe the saved budget.
     // If the user has not saved one yet, use 1000.0 as the initial value.
@@ -45,6 +48,13 @@ class SettingsDataStore(private val context: Context) {
             preferences[automaticThemeEnabledKey] ?: true
         }
 
+    // Observe whether budget alerts are enabled.
+    // Notifications remain optional and are disabled for new users.
+    val budgetAlertsEnabled: Flow<Boolean> =
+        context.settingsDataStore.data.map { preferences ->
+            preferences[budgetAlertsEnabledKey] ?: false
+        }
+
     // Save the new budget value on the device.
     // The operation is suspendable so it does not block the UI thread.
     suspend fun saveMonthlyBudget(amount: Double) {
@@ -64,6 +74,43 @@ class SettingsDataStore(private val context: Context) {
     suspend fun saveAutomaticThemeEnabled(enabled: Boolean) {
         context.settingsDataStore.edit { preferences ->
             preferences[automaticThemeEnabledKey] = enabled
+        }
+    }
+
+    // Save the user's choice about receiving budget notifications.
+    suspend fun saveBudgetAlertsEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[budgetAlertsEnabledKey] = enabled
+        }
+    }
+
+    // Check whether a particular budget alert has already been sent this month.
+    // The month is included in the key so a new month starts fresh.
+    suspend fun hasBudgetAlertBeenSent(
+        monthKey: String,
+        threshold: Int
+    ): Boolean {
+        val key = booleanPreferencesKey(
+            "budget_alert_${threshold}_$monthKey"
+        )
+
+        return context.settingsDataStore.data.map { preferences ->
+            preferences[key] ?: false
+        }.first()
+    }
+
+    // Remember that a budget alert has been sent.
+    // This prevents the same alert appearing repeatedly during the month.
+    suspend fun markBudgetAlertAsSent(
+        monthKey: String,
+        threshold: Int
+    ) {
+        val key = booleanPreferencesKey(
+            "budget_alert_${threshold}_$monthKey"
+        )
+
+        context.settingsDataStore.edit { preferences ->
+            preferences[key] = true
         }
     }
 }

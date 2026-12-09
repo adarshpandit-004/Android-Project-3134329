@@ -1,6 +1,7 @@
 package ie.example.spendmap.ui.home
 
 import ie.example.spendmap.SpendMapApplication
+import ie.example.spendmap.data.BudgetNotificationHelper
 import ie.example.spendmap.data.Expense
 import ie.example.spendmap.ui.add.AddExpenseActivity
 import ie.example.spendmap.ui.details.ExpenseDetailsActivity
@@ -45,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,7 +57,9 @@ fun HomeScreen(
     hasAccelerometer: Boolean,
     onShakeEnabledChange: (Boolean) -> Unit,
     automaticThemeEnabled: Boolean,
-    onAutomaticThemeEnabledChange: (Boolean) -> Unit
+    onAutomaticThemeEnabledChange: (Boolean) -> Unit,
+    budgetAlertsEnabled: Boolean,
+    onBudgetAlertsEnabledChange: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
 
@@ -191,6 +195,67 @@ fun HomeScreen(
 
     // This percentage is not capped, so it can show more than 100%.
     val budgetPercentage = (totalSpent / monthlyBudget) * 100
+
+    // Create the helper that sends Android budget notifications.
+    val notificationHelper = remember(context) {
+        BudgetNotificationHelper(context)
+    }
+
+    // Use the current year and month to keep alert records separate
+    // for each monthly budget period.
+    val currentMonthKey = YearMonth.now().toString()
+
+    // Check the spending total whenever it, the budget, or the alert
+    // preference changes.
+    LaunchedEffect(
+        totalSpent,
+        monthlyBudget,
+        budgetAlertsEnabled,
+        currentMonthKey
+    ) {
+        if (
+            budgetAlertsEnabled &&
+            monthlyBudget > 0.0 &&
+            notificationHelper.canPostNotifications()
+        ) {
+            // Work out the two notification thresholds.
+            val spendingPercentage = totalSpent / monthlyBudget
+
+            // Send the 80% warning once per month.
+            if (spendingPercentage >= 0.80) {
+                val alreadySent = settingsStore.hasBudgetAlertBeenSent(
+                    monthKey = currentMonthKey,
+                    threshold = 80
+                )
+
+                if (!alreadySent) {
+                    notificationHelper.show80PercentAlert()
+
+                    settingsStore.markBudgetAlertAsSent(
+                        monthKey = currentMonthKey,
+                        threshold = 80
+                    )
+                }
+            }
+
+            // Send the 100% warning once per month.
+            if (spendingPercentage >= 1.0) {
+                val alreadySent = settingsStore.hasBudgetAlertBeenSent(
+                    monthKey = currentMonthKey,
+                    threshold = 100
+                )
+
+                if (!alreadySent) {
+                    notificationHelper.show100PercentAlert()
+
+                    settingsStore.markBudgetAlertAsSent(
+                        monthKey = currentMonthKey,
+                        threshold = 100
+                    )
+                }
+            }
+        }
+    }
 
     // Phone Back returns to Home instead of closing the app while on the map.
     BackHandler(enabled = showSpendingMap) {
@@ -339,7 +404,7 @@ fun HomeScreen(
         }
     }
 
-    // Settings contains the shake and automatic theme switches.
+    // Settings contains the shake, automatic theme, and budget alert switches.
     if (showSettingsDialog) {
         AlertDialog(
             onDismissRequest = {
@@ -416,6 +481,29 @@ fun HomeScreen(
                             onCheckedChange = { enabled ->
                                 onAutomaticThemeEnabledChange(enabled)
                             }
+                        )
+                    }
+
+                    // Let the user choose whether SpendMap can send budget notifications.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Budget alerts")
+
+                            Text(
+                                text = "Notify me when spending reaches 80% and 100% of my budget.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Switch(
+                            checked = budgetAlertsEnabled,
+                            onCheckedChange = onBudgetAlertsEnabledChange
                         )
                     }
                 }

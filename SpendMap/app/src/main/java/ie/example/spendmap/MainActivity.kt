@@ -1,20 +1,25 @@
 package ie.example.spendmap
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import ie.example.spendmap.data.SettingsDataStore
@@ -61,6 +66,9 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     // Control whether automatic light and dark theme switching is enabled.
     private var automaticThemeEnabled by mutableStateOf(true)
 
+    // Stores whether budget alerts are enabled in the current app session.
+    private var budgetAlertsEnabled by mutableStateOf(false)
+
     // This value controls whether SpendMap displays its dark or light theme.
     private var useDarkTheme by mutableStateOf(false)
 
@@ -95,13 +103,44 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     // Prevent duplicate proximity listener registrations.
     private var isProximityListenerRegistered = false
 
+    // Android displays its own permission dialog.
+    // This launcher receives the user's decision.
+    private val notificationPermissionLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+
+            if (granted) {
+                // Save the enabled setting only after permission is granted.
+                budgetAlertsEnabled = true
+
+                lifecycleScope.launch {
+                    settingsStore.saveBudgetAlertsEnabled(true)
+                }
+            } else {
+                // Permission was denied, so leave budget alerts switched off.
+                budgetAlertsEnabled = false
+
+                lifecycleScope.launch {
+                    settingsStore.saveBudgetAlertsEnabled(false)
+                }
+
+                Toast.makeText(
+                    this,
+                    "Notification permission was not granted.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Restore the user's saved sensor and theme preferences.
+        // Restore the user's saved sensor, theme, and alert preferences.
         lifecycleScope.launch {
             shakeEnabled = settingsStore.shakeEnabled.first()
             automaticThemeEnabled = settingsStore.automaticThemeEnabled.first()
+            budgetAlertsEnabled = settingsStore.budgetAlertsEnabled.first()
 
             // If the device has no light sensor, automatic theme switching
             // cannot work, so keep the feature disabled.
@@ -199,10 +238,81 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                         lifecycleScope.launch {
                             settingsStore.saveAutomaticThemeEnabled(enabled)
                         }
+                    },
+                    budgetAlertsEnabled = budgetAlertsEnabled,
+                    onBudgetAlertsEnabledChange = { enabled ->
+                        updateBudgetAlerts(enabled)
                     }
                 )
             }
         }
+    }
+
+    private fun updateBudgetAlerts(enabled: Boolean) {
+
+        if (!enabled) {
+            // The user switched alerts off.
+            budgetAlertsEnabled = false
+
+            lifecycleScope.launch {
+                settingsStore.saveBudgetAlertsEnabled(false)
+            }
+
+            return
+        }
+
+        // Android 12 and earlier do not need notification runtime permission.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            budgetAlertsEnabled = true
+
+            lifecycleScope.launch {
+                settingsStore.saveBudgetAlertsEnabled(true)
+            }
+
+            return
+        }
+
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+
+        if (
+            ContextCompat.checkSelfPermission(
+                this,
+                permission
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            // Permission was already granted.
+            budgetAlertsEnabled = true
+
+            lifecycleScope.launch {
+                settingsStore.saveBudgetAlertsEnabled(true)
+            }
+        } else {
+            // Android will call the permission launcher's result handler.
+            notificationPermissionLauncher.launch(permission)
+        }
+    }
+
+    // Ask for notification permission only when the user enables alerts.
+    private fun requestBudgetNotificationPermission() {
+
+        // Android versions below 13 do not require this runtime permission.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return
+        }
+
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+
+        // Avoid asking again if permission has already been granted.
+        if (ContextCompat.checkSelfPermission(
+                this,
+                permission
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+
+        // Display Android's notification permission dialog.
+        notificationPermissionLauncher.launch(permission)
     }
 
     // Start the sensors when the Activity becomes visible.
@@ -444,7 +554,9 @@ fun SpendMapApp(
     hasAccelerometer: Boolean = true,
     onShakeEnabledChange: (Boolean) -> Unit = {},
     automaticThemeEnabled: Boolean = true,
-    onAutomaticThemeEnabledChange: (Boolean) -> Unit = {}
+    onAutomaticThemeEnabledChange: (Boolean) -> Unit = {},
+    budgetAlertsEnabled: Boolean = false,
+    onBudgetAlertsEnabledChange: (Boolean) -> Unit = {}
 ) {
     HomeScreen(
         homeViewModel = homeViewModel,
@@ -453,7 +565,9 @@ fun SpendMapApp(
         hasAccelerometer = hasAccelerometer,
         onShakeEnabledChange = onShakeEnabledChange,
         automaticThemeEnabled = automaticThemeEnabled,
-        onAutomaticThemeEnabledChange = onAutomaticThemeEnabledChange
+        onAutomaticThemeEnabledChange = onAutomaticThemeEnabledChange,
+        budgetAlertsEnabled = budgetAlertsEnabled,
+        onBudgetAlertsEnabledChange = onBudgetAlertsEnabledChange
     )
 }
 

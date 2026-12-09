@@ -1,4 +1,3 @@
-
 package ie.example.spendmap.data
 
 import android.Manifest
@@ -55,6 +54,12 @@ class BudgetNotificationHelper(
                     context,
                     Manifest.permission.POST_NOTIFICATIONS
                 ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    // Check permission before marking an alert as sent.
+    // This lets the app retry later if notification permission is unavailable.
+    fun canPostNotifications(): Boolean {
+        return hasNotificationPermission()
     }
 
     // Display a budget notification only when permission is available.

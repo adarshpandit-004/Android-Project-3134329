@@ -73,8 +73,9 @@ fun HomeScreen(
     // The screen recomposes whenever Room reports a change.
     val expenses = homeViewModel.expenses.collectAsState().value
 
-    // Calculate category totals from the expenses currently displayed.
-    val categoryTotals = calculateCategorySpending(expenses)
+    // Use the same current-month expense list as the monthly budget card.
+    // This keeps the chart and budget calculations consistent.
+    val categoryTotals = calculateCategorySpending(currentMonthExpenses)
 
     // Controls whether the budget editing window is visible.
     var showBudgetDialog by remember { mutableStateOf(false) }

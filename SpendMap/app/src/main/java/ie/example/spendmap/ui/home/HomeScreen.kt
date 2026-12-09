@@ -4,6 +4,8 @@ import ie.example.spendmap.SpendMapApplication
 import ie.example.spendmap.data.Expense
 import ie.example.spendmap.ui.add.AddExpenseActivity
 import ie.example.spendmap.ui.details.ExpenseDetailsActivity
+import ie.example.spendmap.ui.home.calculateCategorySpending
+import ie.example.spendmap.ui.home.CategorySpendingChart
 import ie.example.spendmap.ui.map.SpendingMapScreen
 
 import android.content.Intent
@@ -70,6 +72,9 @@ fun HomeScreen(
     // Read the latest expense list from the ViewModel.
     // The screen recomposes whenever Room reports a change.
     val expenses = homeViewModel.expenses.collectAsState().value
+
+    // Calculate category totals from the expenses currently displayed.
+    val categoryTotals = calculateCategorySpending(expenses)
 
     // Controls whether the budget editing window is visible.
     var showBudgetDialog by remember { mutableStateOf(false) }
@@ -278,6 +283,12 @@ fun HomeScreen(
                         budgetProgress = budgetProgress,
                         budgetPercentage = budgetPercentage,
                         expenseCount = currentMonthExpenses.size
+                    )
+                }
+
+                item {
+                    CategorySpendingChart(
+                        categoryTotals = categoryTotals
                     )
                 }
 

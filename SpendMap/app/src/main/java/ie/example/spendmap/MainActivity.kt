@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import ie.example.spendmap.data.SettingsDataStore
 import ie.example.spendmap.sensors.AmbientLightSensor
 import ie.example.spendmap.sensors.AmbientLightThemeController
 import ie.example.spendmap.sensors.ProximitySensor
@@ -24,8 +26,15 @@ import ie.example.spendmap.ui.home.HomeScreen
 import ie.example.spendmap.ui.home.HomeViewModel
 import ie.example.spendmap.ui.home.HomeViewModelFactory
 import ie.example.spendmap.ui.theme.SpendMapTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity(), SensorEventListener {
+
+    // Access the settings store shared by the application.
+    private val settingsStore: SettingsDataStore by lazy {
+        (application as SpendMapApplication).settingsDataStore
+    }
 
     // Keep the same HomeViewModel instance while this Activity is alive.
     private lateinit var homeViewModel: HomeViewModel
@@ -89,6 +98,30 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Restore the user's saved sensor and theme preferences.
+        lifecycleScope.launch {
+            shakeEnabled = settingsStore.shakeEnabled.first()
+            automaticThemeEnabled = settingsStore.automaticThemeEnabled.first()
+
+            // If the device has no light sensor, automatic theme switching
+            // cannot work, so keep the feature disabled.
+            if (!hasAmbientLightSensor) {
+                automaticThemeEnabled = false
+            }
+
+            // Apply the restored shake setting if the Activity is already visible.
+            if (isActivityResumed && shakeEnabled) {
+                startShakeDetection()
+            }
+
+            // Apply the restored automatic theme setting if possible.
+            if (isActivityResumed && automaticThemeEnabled) {
+                if (!startAmbientLightListening()) {
+                    handleUnavailableAmbientLightSensor()
+                }
+            }
+        }
+
         // Get the repository created by SpendMapApplication.
         val repository = (application as SpendMapApplication).expenseRepository
 
@@ -148,15 +181,24 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             SpendMapTheme(darkTheme = useDarkTheme) {
 
                 SpendMapApp(
+                    homeViewModel = homeViewModel,
                     shakeEnabled = shakeEnabled,
                     shakeCount = shakeCount,
                     hasAccelerometer = accelerometer != null,
                     onShakeEnabledChange = { enabled ->
                         updateShakeDetection(enabled)
+
+                        lifecycleScope.launch {
+                            settingsStore.saveShakeEnabled(enabled)
+                        }
                     },
                     automaticThemeEnabled = automaticThemeEnabled,
                     onAutomaticThemeEnabledChange = { enabled ->
                         updateAutomaticTheme(enabled)
+
+                        lifecycleScope.launch {
+                            settingsStore.saveAutomaticThemeEnabled(enabled)
+                        }
                     }
                 )
             }
@@ -396,6 +438,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 // Main entry point for the SpendMap user interface.
 @Composable
 fun SpendMapApp(
+    homeViewModel: HomeViewModel,
     shakeEnabled: Boolean = true,
     shakeCount: Int = 0,
     hasAccelerometer: Boolean = true,
@@ -404,6 +447,7 @@ fun SpendMapApp(
     onAutomaticThemeEnabledChange: (Boolean) -> Unit = {}
 ) {
     HomeScreen(
+        homeViewModel = homeViewModel,
         shakeEnabled = shakeEnabled,
         shakeCount = shakeCount,
         hasAccelerometer = hasAccelerometer,
@@ -418,6 +462,6 @@ fun SpendMapApp(
 @Composable
 fun SpendMapPreview() {
     SpendMapTheme {
-        SpendMapApp()
+        // Pass a HomeViewModel instance here once HomeScreen accepts homeViewModel.
     }
 }

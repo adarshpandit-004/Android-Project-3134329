@@ -55,6 +55,9 @@ dependencies {
     // Provides ViewModel and viewModelScope for background database operations.
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
 
+    // Preferences DataStore for persisting settings and budget preferences.
+    implementation(libs.androidx.datastore.preferences)
+
     // Retrieves the phone's current location for saved expenses.
     implementation(libs.play.services.location)
 

@@ -18,6 +18,9 @@ room = "2.8.5"
 # KSP processes Room annotations and generates database code.
 ksp = "2.3.4"
 
+# DataStore persists user preferences such as monthly budget and settings.
+datastore = "1.2.0"
+
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
@@ -46,6 +49,9 @@ androidx-room-runtime = { group = "androidx.room", name = "room-runtime", versio
 
 # Room compiler generates the code required by Room.
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+
+# Preferences DataStore for saving app settings and monthly budget.
+androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -1,5 +1,6 @@
 package ie.example.spendmap.ui.home
 
+import ie.example.spendmap.SpendMapApplication
 import ie.example.spendmap.data.Expense
 import ie.example.spendmap.ui.add.AddExpenseActivity
 import ie.example.spendmap.ui.details.ExpenseDetailsActivity
@@ -31,12 +32,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,12 +55,21 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
 
+    // Get the settings store shared by the application.
+    val settingsStore =
+        (context.applicationContext as SpendMapApplication).settingsDataStore
+
+    // Observe the saved budget. Compose updates the screen when it changes.
+    val monthlyBudget = settingsStore.monthlyBudget.collectAsState(
+        initial = 1000.0
+    ).value
+
+    // Launch saving operations without blocking the screen.
+    val coroutineScope = rememberCoroutineScope()
+
     // Read the latest expense list from the ViewModel.
     // The screen recomposes whenever Room reports a change.
     val expenses = homeViewModel.expenses.collectAsState().value
-
-    // This is the starting monthly budget. The user can change it below.
-    var monthlyBudget by remember { mutableStateOf(1000.0) }
 
     // Controls whether the budget editing window is visible.
     var showBudgetDialog by remember { mutableStateOf(false) }
@@ -402,9 +414,18 @@ fun HomeScreen(
             onSave = {
                 val newBudget = budgetInput.toDoubleOrNull()
 
-                if (newBudget != null && newBudget > 0.0) {
-                    monthlyBudget = newBudget
-                    showBudgetDialog = false
+                if (newBudget != null && newBudget > 0) {
+                    coroutineScope.launch {
+                        try {
+                            // Save the new budget permanently in DataStore.
+                            settingsStore.saveMonthlyBudget(newBudget)
+
+                            showBudgetDialog = false
+                        } catch (exception: Exception) {
+                            // Keep the dialog open if saving fails.
+                            // The user can correct the value or try again.
+                        }
+                    }
                 } else {
                     Toast.makeText(
                         context,

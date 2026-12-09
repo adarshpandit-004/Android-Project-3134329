@@ -6,6 +6,7 @@ import ie.example.spendmap.ui.add.AddExpenseActivity
 import ie.example.spendmap.ui.details.ExpenseDetailsActivity
 import ie.example.spendmap.ui.home.calculateCategorySpending
 import ie.example.spendmap.ui.home.CategorySpendingChart
+import ie.example.spendmap.ui.home.MonthlyHistoryActivity
 import ie.example.spendmap.ui.map.SpendingMapScreen
 
 import android.content.Intent
@@ -25,6 +26,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -72,6 +74,12 @@ fun HomeScreen(
     // Read the latest expense list from the ViewModel.
     // The screen recomposes whenever Room reports a change.
     val expenses = homeViewModel.expenses.collectAsState().value
+
+    // Only count expenses that belong to the current month and year.
+    val currentMonthExpenses = expenses.filter {
+        it.date.month == LocalDate.now().month &&
+                it.date.year == LocalDate.now().year
+    }
 
     // Use the same current-month expense list as the monthly budget card.
     // This keeps the chart and budget calculations consistent.
@@ -172,12 +180,6 @@ fun HomeScreen(
                 }
             }
         }
-    }
-
-    // Only count expenses that belong to the current month and year.
-    val currentMonthExpenses = expenses.filter {
-        it.date.month == LocalDate.now().month &&
-                it.date.year == LocalDate.now().year
     }
 
     val totalSpent = currentMonthExpenses.sumOf { it.amount }
@@ -291,6 +293,20 @@ fun HomeScreen(
                     CategorySpendingChart(
                         categoryTotals = categoryTotals
                     )
+                }
+
+                item {
+                    OutlinedButton(
+                        onClick = {
+                            // Open the separate monthly history screen.
+                            context.startActivity(
+                                Intent(context, MonthlyHistoryActivity::class.java)
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("View Monthly History")
+                    }
                 }
 
                 item {

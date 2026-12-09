@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
+    <!-- Required on Android 13 (API 33) and above to post notifications. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:name=".SpendMapApplication"
         android:allowBackup="true"
@@ -45,6 +48,10 @@
             android:exported="false"
             android:label="Expense Details"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.home.MonthlyHistoryActivity"
+            android:exported="false" />
 
     </application>
 

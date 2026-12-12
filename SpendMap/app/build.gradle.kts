@@ -1,3 +1,4 @@
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -20,7 +21,8 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner =
+            "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -42,41 +44,46 @@ android {
 }
 
 dependencies {
+    // Jetpack Compose dependencies.
     implementation(platform(libs.androidx.compose.bom))
-
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
+
+    // Android core and lifecycle support.
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
 
-    // Provides ViewModel and viewModelScope for background database operations.
+    // Provides ViewModel and viewModelScope.
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
 
-    // Preferences DataStore for persisting settings and budget preferences.
+    // Stores app settings and budget preferences persistently.
     implementation(libs.androidx.datastore.preferences)
 
-    // Retrieves the phone's current location for saved expenses.
+    // Retrieves the phone's current location.
     implementation(libs.play.services.location)
 
-    // Displays OpenStreetMap maps inside the Android app.
+    // Displays OpenStreetMap maps.
     implementation(libs.osmdroid)
 
-    // Room provides the local database used to store expenses.
+    // Room local database.
     implementation(libs.androidx.room.runtime)
 
-    // KSP uses this compiler to generate Room's database code.
+    // Generates Room database implementation code.
     ksp(libs.androidx.room.compiler)
 
+    // Unit testing.
     testImplementation(libs.junit)
 
+    // Instrumented and Compose UI testing.
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
 
+    // Debugging and Compose preview tools.
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

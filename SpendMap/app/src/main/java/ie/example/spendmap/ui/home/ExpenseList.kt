@@ -36,11 +36,12 @@ fun ExpenseList(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Display the newest expenses first.
-            expenses
-                .sortedByDescending { it.date }
-                .forEach { expense ->
-
-                    // Each expense uses the same reusable row component.
+            expenses.sortedByDescending { it.date }
+            if (expenses.isEmpty()) {
+                // Explain why the list is empty and how to add the first expense.
+                EmptyExpensesState()
+            } else {
+                expenses.forEach { expense ->
                     ExpenseRow(
                         expense = expense,
                         onClick = {
@@ -48,6 +49,4 @@ fun ExpenseList(
                         }
                     )
                 }
-        }
-    }
-}
+            }

@@ -6,61 +6,105 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import ie.example.spendmap.data.Expense
 import ie.example.spendmap.data.ExpenseRepository
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-// The ViewModel connects the Home screen to the expense repository.
-// It keeps database operations out of the screen's UI code.
 class HomeViewModel(
     private val repository: ExpenseRepository
 ) : ViewModel() {
 
-    // Observe expenses from Room and expose them as StateFlow.
-    // StateFlow allows the Home screen to receive the latest expense list.
+    // Expose the saved expenses as observable state.
+    // The Home screen updates whenever Room publishes a change.
     val expenses: StateFlow<List<Expense>> =
-        repository.allExpenses.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = emptyList()
-        )
+        repository.allExpenses
+            .catch { exception ->
+                // Keep a useful error message if the database flow fails.
+                _errorMessage.value =
+                    "Could not load expenses. Please try again."
+            }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5_000),
+                emptyList()
+            )
 
-    // Save a new expense without blocking the main UI thread.
+    // Holds an error message when a database operation fails.
+    // The screen can observe this value and display feedback.
+    private val _errorMessage = MutableStateFlow("")
+
+    val errorMessage: StateFlow<String> =
+        _errorMessage.asStateFlow()
+
+    // Clear an old error when the user starts another operation.
+    fun clearError() {
+        _errorMessage.value = ""
+    }
+
+    // Save a new expense through the repository.
     fun insertExpense(expense: Expense) {
         viewModelScope.launch {
-            repository.insertExpense(expense)
+            try {
+                clearError()
+                repository.insertExpense(expense)
+            } catch (exception: Exception) {
+                _errorMessage.value =
+                    "Could not save the expense. Please try again."
+            }
         }
     }
 
-    // Save changes to an existing expense.
+    // Update an existing expense.
     fun updateExpense(expense: Expense) {
         viewModelScope.launch {
-            repository.updateExpense(expense)
+            try {
+                clearError()
+                repository.updateExpense(expense)
+            } catch (exception: Exception) {
+                _errorMessage.value =
+                    "Could not update the expense. Please try again."
+            }
         }
     }
 
-    // Remove an expense from the database.
+    // Delete an existing expense.
     fun deleteExpense(expense: Expense) {
         viewModelScope.launch {
-            repository.deleteExpense(expense)
+            try {
+                clearError()
+                repository.deleteExpense(expense)
+            } catch (exception: Exception) {
+                _errorMessage.value =
+                    "Could not delete the expense. Please try again."
+            }
         }
     }
 
-    // Load one expense when its details are needed.
-    suspend fun getExpenseById(expenseId: Int): Expense? {
-        return repository.getExpenseById(expenseId)
+    // Retrieve one expense using its database ID.
+    suspend fun getExpenseById(id: Int): Expense? {
+        return try {
+            repository.getExpenseById(id)
+        } catch (exception: Exception) {
+            _errorMessage.value =
+                "Could not load the selected expense. Please try again."
+            null
+        }
     }
 }
 
-// This factory tells Android how to create HomeViewModel,
-// because the ViewModel needs an ExpenseRepository in its constructor.
+// Supplies the repository when Android creates the ViewModel.
 class HomeViewModelFactory(
     private val repository: ExpenseRepository
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+    override fun <T : ViewModel> create(
+        modelClass: Class<T>
+    ): T {
         if (modelClass.isAssignableFrom(HomeViewModel::class.java)) {
             return HomeViewModel(repository) as T
         }

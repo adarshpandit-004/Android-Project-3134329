@@ -79,6 +79,9 @@ fun HomeScreen(
     // The screen recomposes whenever Room reports a change.
     val expenses = homeViewModel.expenses.collectAsState().value
 
+    // Observe database errors reported by the ViewModel.
+    val databaseError = homeViewModel.errorMessage.collectAsState().value
+
     // Only count expenses that belong to the current month and year.
     val currentMonthExpenses = expenses.filter {
         it.date.month == LocalDate.now().month &&
@@ -371,6 +374,12 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("View Monthly History")
+                    }
+                }
+
+                item {
+                    if (databaseError.isNotBlank()) {
+                        ErrorMessage(message = databaseError)
                     }
                 }
 

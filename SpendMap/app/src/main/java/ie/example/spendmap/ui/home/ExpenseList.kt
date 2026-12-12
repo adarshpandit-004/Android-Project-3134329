@@ -1,4 +1,3 @@
-
 package ie.example.spendmap.ui.home
 
 import ie.example.spendmap.data.Expense
@@ -9,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -36,17 +36,25 @@ fun ExpenseList(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Display the newest expenses first.
-            expenses.sortedByDescending { it.date }
-            if (expenses.isEmpty()) {
+            val sortedExpenses = expenses.sortedByDescending { it.date }
+            if (sortedExpenses.isEmpty()) {
                 // Explain why the list is empty and how to add the first expense.
                 EmptyExpensesState()
             } else {
-                expenses.forEach { expense ->
-                    ExpenseRow(
-                        expense = expense,
-                        onClick = {
-                            onExpenseClick(expense)
-                        }
-                    )
+                sortedExpenses.forEach { expense ->
+
+                    // Use the database ID as the identity of this expense row.
+                    // Compose can then distinguish records even when the list changes.
+                    key(expense.id) {
+                        ExpenseRow(
+                            expense = expense,
+                            onClick = {
+                                onExpenseClick(expense)
+                            }
+                        )
+                    }
                 }
             }
+        }
+    }
+}

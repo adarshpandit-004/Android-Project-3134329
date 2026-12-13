@@ -2,16 +2,12 @@
 package ie.example.spendmap.ui.home
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -19,7 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import java.util.Locale
@@ -31,6 +27,10 @@ fun CategorySpendingChart(
 ) {
     // Add up the spending across all categories.
     val grandTotal = categoryTotals.sumOf { it.total }
+
+    // Read the theme colour here, while we are inside a Composable function.
+    // Canvas can then use this saved colour without calling MaterialTheme.
+    val barColor = MaterialTheme.colorScheme.primary
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -59,7 +59,9 @@ fun CategorySpendingChart(
                     // Calculate what proportion of total spending
                     // belongs to this category.
                     val proportion =
-                        (categoryTotal.total / grandTotal).toFloat()
+                        (categoryTotal.total / grandTotal)
+                            .toFloat()
+                            .coerceIn(0f, 1f)
 
                     Column(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -97,17 +99,19 @@ fun CategorySpendingChart(
                             drawRoundRect(
                                 color = Color.LightGray.copy(alpha = 0.35f),
                                 size = size,
-                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(
+                                cornerRadius = CornerRadius(
                                     cornerRadius
                                 )
                             )
 
+                            // Use the colour saved above instead of
+                            // trying to access MaterialTheme inside Canvas.
                             drawRoundRect(
-                                color = MaterialTheme.colorScheme.primary,
+                                color = barColor,
                                 size = size.copy(
                                     width = size.width * proportion
                                 ),
-                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(
+                                cornerRadius = CornerRadius(
                                     cornerRadius
                                 )
                             )

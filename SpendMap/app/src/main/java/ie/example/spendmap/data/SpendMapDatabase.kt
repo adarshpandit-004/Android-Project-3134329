@@ -12,7 +12,7 @@ import androidx.room.TypeConverters
 @Database(
     entities = [Expense::class],
     version = 1,
-    exportSchema = true
+    exportSchema = false
 )
 
 // Register the date converter so Room knows how to store LocalDate.

@@ -1,21 +1,8 @@
 package ie.example.spendmap.ui.home
 
-import ie.example.spendmap.SpendMapApplication
-import ie.example.spendmap.data.BudgetNotificationHelper
-import ie.example.spendmap.data.Expense
-import ie.example.spendmap.ui.add.AddExpenseActivity
-import ie.example.spendmap.ui.details.ExpenseDetailsActivity
-import ie.example.spendmap.ui.home.calculateCategorySpending
-import ie.example.spendmap.ui.home.CategorySpendingChart
-import ie.example.spendmap.ui.home.MonthlyHistoryActivity
-import ie.example.spendmap.ui.map.SpendingMapScreen
-
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -34,18 +22,23 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ie.example.spendmap.SpendMapApplication
+import ie.example.spendmap.data.BudgetNotificationHelper
+import ie.example.spendmap.ui.add.AddExpenseActivity
+import ie.example.spendmap.ui.details.ExpenseDetailsActivity
+import ie.example.spendmap.ui.map.SpendingMapScreen
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,149 +60,107 @@ fun HomeScreen(
     val settingsStore =
         (context.applicationContext as SpendMapApplication).settingsDataStore
 
-    // Observe the saved budget. Compose updates the screen when it changes.
-    val monthlyBudget = settingsStore.monthlyBudget.collectAsState(
-        initial = 1000.0
+    // Observe the saved budget while the screen is active.
+    // The screen updates automatically when the saved value changes.
+    val monthlyBudget = settingsStore.monthlyBudget.collectAsStateWithLifecycle(
+        initialValue = 1000.0
     ).value
 
-    // Launch saving operations without blocking the screen.
+    // Launch saving operations without blocking the UI.
     val coroutineScope = rememberCoroutineScope()
 
-    // Read the latest expense list from the ViewModel.
-    // The screen recomposes whenever Room reports a change.
-    val expenses = homeViewModel.expenses.collectAsState().value
+    // Observe expenses stored in Room through the ViewModel.
+    val expenses = homeViewModel.expenses.collectAsStateWithLifecycle().value
 
     // Observe database errors reported by the ViewModel.
-    val databaseError = homeViewModel.errorMessage.collectAsState().value
+    val databaseError = homeViewModel.errorMessage.collectAsStateWithLifecycle().value
 
-    // Only count expenses that belong to the current month and year.
-    val currentMonthExpenses = expenses.filter {
-        it.date.month == LocalDate.now().month &&
-                it.date.year == LocalDate.now().year
+    // Identify the current calendar month.
+    // Remember it so unrelated recompositions do not recreate the value.
+    val currentMonth = remember {
+        YearMonth.now()
     }
 
-    // Use the same current-month expense list as the monthly budget card.
-    // This keeps the chart and budget calculations consistent.
-    val categoryTotals = calculateCategorySpending(currentMonthExpenses)
-
-    // Controls whether the budget editing window is visible.
-    var showBudgetDialog by remember { mutableStateOf(false) }
-    var budgetInput by remember { mutableStateOf("1000.00") }
-
-    // Controls whether the Settings window is visible.
-    var showSettingsDialog by remember { mutableStateOf(false) }
-
-    // Controls whether Home or the Spending Map is currently displayed.
-    var showSpendingMap by remember { mutableStateOf(false) }
-
-    // AddExpenseActivity saves directly to Room, so the launcher does not need
-    // to extract expense extras from the result Intent.
-    val addExpenseLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) {
-        // Room updates homeViewModel.expenses automatically once saved.
+    // Filter expenses to include only the current month.
+    // Recalculate only when the expenses or month changes.
+    val currentMonthExpenses = remember(expenses, currentMonth) {
+        expenses.filter { expense ->
+            YearMonth.from(expense.date) == currentMonth
+        }
     }
 
-    // Each new shake opens Add Expense through the same launcher as "+".
+    // Calculate category totals only when monthly expenses change.
+    val categoryTotals = remember(currentMonthExpenses) {
+        calculateCategorySpending(currentMonthExpenses)
+    }
+
+    // Calculate the total monthly spending.
+    val totalSpent = remember(currentMonthExpenses) {
+        currentMonthExpenses.sumOf { it.amount }
+    }
+
+    // Recalculate the progress only when spending or the budget changes.
+    // The progress bar uses a value between zero and one.
+    val budgetProgress = remember(totalSpent, monthlyBudget) {
+        if (monthlyBudget > 0.0) {
+            (totalSpent / monthlyBudget).toFloat().coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+    }
+
+    // Keep the percentage separate so spending above 100% remains visible.
+    val budgetPercentage = remember(totalSpent, monthlyBudget) {
+        if (monthlyBudget > 0.0) {
+            (totalSpent / monthlyBudget) * 100.0
+        } else {
+            0.0
+        }
+    }
+
+    // Sort expenses so the newest entries appear first.
+    val sortedExpenses = remember(expenses) {
+        expenses.sortedByDescending { it.date }
+    }
+
+    // Controls whether the budget editing dialog is visible.
+    var showBudgetDialog by remember {
+        mutableStateOf(false)
+    }
+
+    var budgetInput by remember {
+        mutableStateOf("1000.00")
+    }
+
+    // Controls whether the Settings dialog is visible.
+    var showSettingsDialog by remember {
+        mutableStateOf(false)
+    }
+
+    // Controls whether Home or the Spending Map is displayed.
+    var showSpendingMap by remember {
+        mutableStateOf(false)
+    }
+
+    // Each new shake opens Add Expense.
+    // The expense is saved directly into Room by AddExpenseActivity.
     LaunchedEffect(shakeCount) {
         if (shakeCount > 0) {
-            val intent = Intent(context, AddExpenseActivity::class.java)
-            addExpenseLauncher.launch(intent)
+            context.startActivity(
+                Intent(context, AddExpenseActivity::class.java)
+            )
         }
     }
 
-    // Open the Details screen and wait for an edit or delete instruction.
-    val detailsLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            val data = result.data
-
-            if (data != null) {
-                val expenseId = data.getIntExtra(
-                    ExpenseDetailsActivity.EXTRA_EXPENSE_ID, -1
-                )
-                val action = data.getStringExtra(
-                    ExpenseDetailsActivity.EXTRA_ACTION
-                )
-
-                // Find the selected expense so we can update or remove it.
-                val expense = expenses.find { it.id == expenseId }
-
-                if (expense != null) {
-                    when (action) {
-                        ExpenseDetailsActivity.ACTION_EDIT -> {
-                            val amount = data.getDoubleExtra(
-                                ExpenseDetailsActivity.EXTRA_AMOUNT, 0.0
-                            )
-                            val category = data.getStringExtra(
-                                ExpenseDetailsActivity.EXTRA_CATEGORY
-                            ) ?: ""
-                            val dateText = data.getStringExtra(
-                                ExpenseDetailsActivity.EXTRA_DATE
-                            ) ?: ""
-                            val note = data.getStringExtra(
-                                ExpenseDetailsActivity.EXTRA_NOTE
-                            ) ?: ""
-
-                            val date = try {
-                                LocalDate.parse(dateText)
-                            } catch (exception: Exception) {
-                                null
-                            }
-
-                            if (
-                                amount > 0.0 &&
-                                category.isNotBlank() &&
-                                date != null
-                            ) {
-                                // Keep the original coordinates when editing an expense.
-                                homeViewModel.updateExpense(
-                                    Expense(
-                                        id = expenseId,
-                                        amount = amount,
-                                        category = category,
-                                        date = date,
-                                        note = note,
-                                        latitude = expense.latitude,
-                                        longitude = expense.longitude
-                                    )
-                                )
-                            }
-                        }
-
-                        ExpenseDetailsActivity.ACTION_DELETE -> {
-                            // Deleting from Room updates the observed StateFlow automatically.
-                            homeViewModel.deleteExpense(expense)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    val totalSpent = currentMonthExpenses.sumOf { it.amount }
-
-    // The progress bar uses a value between zero and one.
-    val budgetProgress = (totalSpent / monthlyBudget)
-        .toFloat()
-        .coerceIn(0f, 1f)
-
-    // This percentage is not capped, so it can show more than 100%.
-    val budgetPercentage = (totalSpent / monthlyBudget) * 100
-
-    // Create the helper that sends Android budget notifications.
+    // Create the helper responsible for Android budget notifications.
     val notificationHelper = remember(context) {
         BudgetNotificationHelper(context)
     }
 
-    // Use the current year and month to keep alert records separate
-    // for each monthly budget period.
-    val currentMonthKey = YearMonth.now().toString()
+    // Identify the current month for the notification tracking records.
+    val currentMonthKey = currentMonth.toString()
 
-    // Check the spending total whenever it, the budget, or the alert
-    // preference changes.
+    // Check the spending total whenever it or the budget settings change.
     LaunchedEffect(
         totalSpent,
         monthlyBudget,
@@ -221,10 +172,9 @@ fun HomeScreen(
             monthlyBudget > 0.0 &&
             notificationHelper.canPostNotifications()
         ) {
-            // Work out the two notification thresholds.
             val spendingPercentage = totalSpent / monthlyBudget
 
-            // Send the 80% warning once per month.
+            // Send the 80% warning once during the current month.
             if (spendingPercentage >= 0.80) {
                 val alreadySent = settingsStore.hasBudgetAlertBeenSent(
                     monthKey = currentMonthKey,
@@ -241,7 +191,7 @@ fun HomeScreen(
                 }
             }
 
-            // Send the 100% warning once per month.
+            // Send the 100% warning once during the current month.
             if (spendingPercentage >= 1.0) {
                 val alreadySent = settingsStore.hasBudgetAlertBeenSent(
                     monthKey = currentMonthKey,
@@ -260,12 +210,13 @@ fun HomeScreen(
         }
     }
 
-    // Phone Back returns to Home instead of closing the app while on the map.
+    // Pressing Back returns to Home instead of closing the app while
+    // the Spending Map is being displayed.
     BackHandler(enabled = showSpendingMap) {
         showSpendingMap = false
     }
 
-    // Display the map while keeping the expense list in this screen's state.
+    // Display the map using the expenses currently stored in Room.
     if (showSpendingMap) {
         SpendingMapScreen(
             expenses = expenses,
@@ -273,11 +224,12 @@ fun HomeScreen(
                 showSpendingMap = false
             },
             onExpenseClick = { expense ->
+                // Pass only the database ID.
+                // ExpenseDetailsActivity loads the remaining details from Room.
                 val intent = Intent(
                     context,
                     ExpenseDetailsActivity::class.java
                 ).apply {
-                    // The details screen loads the rest of the expense from Room.
                     putExtra(
                         ExpenseDetailsActivity.EXTRA_EXPENSE_ID,
                         expense.id
@@ -288,13 +240,16 @@ fun HomeScreen(
             }
         )
     } else {
+
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text("SpendMap") },
+                    title = {
+                        Text("SpendMap")
+                    },
                     actions = {
 
-                        // Open the Spending Map and pass it the current expenses.
+                        // Open the Spending Map.
                         TextButton(
                             onClick = {
                                 showSpendingMap = true
@@ -303,7 +258,7 @@ fun HomeScreen(
                             Text("Spending Map")
                         }
 
-                        // Open Settings without leaving the Home screen.
+                        // Open the application settings.
                         TextButton(
                             onClick = {
                                 showSettingsDialog = true
@@ -312,7 +267,7 @@ fun HomeScreen(
                             Text("Settings")
                         }
 
-                        // Keep the monthly budget editing option.
+                        // Open the monthly budget editor.
                         TextButton(
                             onClick = {
                                 budgetInput = monthlyBudget.toString()
@@ -324,17 +279,21 @@ fun HomeScreen(
                     }
                 )
             },
+
             floatingActionButton = {
                 FloatingActionButton(
                     onClick = {
-                        // Explicit Intent opens our Add Expense Activity.
-                        val intent = Intent(context, AddExpenseActivity::class.java)
-                        addExpenseLauncher.launch(intent)
+                        // AddExpenseActivity saves directly into Room.
+                        // Home observes the database and updates automatically.
+                        context.startActivity(
+                            Intent(context, AddExpenseActivity::class.java)
+                        )
                     }
                 ) {
                     Text("+")
                 }
             }
+
         ) { paddingValues ->
 
             LazyColumn(
@@ -345,7 +304,7 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
 
-                // The budget display is now handled by its own composable.
+                // Display the monthly budget card.
                 item {
                     BudgetCard(
                         context = context,
@@ -357,18 +316,22 @@ fun HomeScreen(
                     )
                 }
 
+                // Display category spending for the current month.
                 item {
                     CategorySpendingChart(
                         categoryTotals = categoryTotals
                     )
                 }
 
+                // Open the complete monthly spending history.
                 item {
                     OutlinedButton(
                         onClick = {
-                            // Open the separate monthly history screen.
                             context.startActivity(
-                                Intent(context, MonthlyHistoryActivity::class.java)
+                                Intent(
+                                    context,
+                                    MonthlyHistoryActivity::class.java
+                                )
                             )
                         },
                         modifier = Modifier.fillMaxWidth()
@@ -377,12 +340,16 @@ fun HomeScreen(
                     }
                 }
 
-                item {
-                    if (databaseError.isNotBlank()) {
-                        ErrorMessage(message = databaseError)
+                // Display database errors when the ViewModel reports them.
+                if (databaseError.isNotBlank()) {
+                    item {
+                        ErrorMessage(
+                            message = databaseError
+                        )
                     }
                 }
 
+                // Recent expenses heading.
                 item {
                     Text(
                         text = "Recent expenses",
@@ -390,15 +357,29 @@ fun HomeScreen(
                     )
                 }
 
-                item {
-                    ExpenseList(
-                        expenses = expenses,
-                        onExpenseClick = { expense ->
+                // Show a helpful message when the database has no expenses.
+                if (sortedExpenses.isEmpty()) {
+                    item {
+                        EmptyExpensesState()
+                    }
+                }
+
+                // Give every expense its own LazyColumn entry.
+                // The database ID provides a stable key when the list changes.
+                items(
+                    items = sortedExpenses,
+                    key = { expense -> expense.id }
+                ) { expense ->
+
+                    // Reuse the existing ExpenseRow component for each entry.
+                    ExpenseRow(
+                        expense = expense,
+                        onClick = {
+                            // Open the Details screen using the saved database ID.
                             val intent = Intent(
                                 context,
                                 ExpenseDetailsActivity::class.java
                             ).apply {
-                                // The details screen loads the rest of the expense from Room.
                                 putExtra(
                                     ExpenseDetailsActivity.EXTRA_EXPENSE_ID,
                                     expense.id
@@ -413,15 +394,17 @@ fun HomeScreen(
         }
     }
 
-    // Settings contains the shake, automatic theme, and budget alert switches.
+    // Display the application Settings dialog.
     if (showSettingsDialog) {
         AlertDialog(
             onDismissRequest = {
                 showSettingsDialog = false
             },
+
             title = {
                 Text("Settings")
             },
+
             text = {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -446,7 +429,7 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.bodySmall
                             )
 
-                            // Explain why the switch is disabled without an accelerometer.
+                            // Explain why shake detection is unavailable.
                             if (!hasAccelerometer) {
                                 Text(
                                     text = "Your phone doesn't support shake detection.",
@@ -465,7 +448,7 @@ fun HomeScreen(
                         )
                     }
 
-                    // Automatic light/dark theme setting.
+                    // Automatic light and dark theme setting.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -493,7 +476,7 @@ fun HomeScreen(
                         )
                     }
 
-                    // Let the user choose whether SpendMap can send budget notifications.
+                    // Optional monthly budget notifications.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -517,6 +500,7 @@ fun HomeScreen(
                     }
                 }
             },
+
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -529,29 +513,40 @@ fun HomeScreen(
         )
     }
 
-    // A small dialog lets the user change the monthly spending limit.
+    // Display the monthly budget editing dialog.
     if (showBudgetDialog) {
         BudgetDialog(
             budgetInput = budgetInput,
+
             onBudgetInputChange = { newValue ->
                 budgetInput = newValue
             },
+
             onSave = {
                 val newBudget = budgetInput.toDoubleOrNull()
 
-                if (newBudget != null && newBudget > 0) {
+                if (newBudget != null && newBudget > 0.0) {
+
                     coroutineScope.launch {
                         try {
                             // Save the new budget permanently in DataStore.
                             settingsStore.saveMonthlyBudget(newBudget)
 
                             showBudgetDialog = false
+
                         } catch (exception: Exception) {
+
                             // Keep the dialog open if saving fails.
-                            // The user can correct the value or try again.
+                            Toast.makeText(
+                                context,
+                                "Could not save the budget. Please try again.",
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
                     }
+
                 } else {
+
                     Toast.makeText(
                         context,
                         "Enter a valid budget greater than zero.",
@@ -559,6 +554,7 @@ fun HomeScreen(
                     ).show()
                 }
             },
+
             onDismiss = {
                 showBudgetDialog = false
             }

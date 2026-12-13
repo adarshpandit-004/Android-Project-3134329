@@ -1,4 +1,3 @@
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -55,6 +54,7 @@ dependencies {
     // Android core and lifecycle support.
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
 
     // Provides ViewModel and viewModelScope.
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
@@ -84,6 +84,7 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
 
     // Debugging and Compose preview tools.
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.tooling.preview)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
